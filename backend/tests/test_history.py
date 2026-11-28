@@ -331,6 +331,8 @@ def test_a_new_run_stores_the_name_of_who_started_it(
     assert item["id"] == started.json()["id"]
     assert item["started_by"] == "user-1"
     assert item["started_by_name"] == "Anna Muster"
+    detail = client.get(f"/api/v1/runs/{item['id']}").json()
+    assert detail["started_by_name"] == "Anna Muster"
 
 
 # --- Roles and isolation -------------------------------------------------------
