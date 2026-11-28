@@ -51,6 +51,7 @@ def start_run(
     partner_id: uuid.UUID,
     sources: Iterable[str],
     started_by: str | None,
+    started_by_name: str | None = None,
 ) -> CheckRun:
     """Create a running run. The caller commits (e.g. together with the queue job)."""
     names = list(dict.fromkeys(sources))  # keep the order, drop duplicates
@@ -62,6 +63,7 @@ def start_run(
         status=RUNNING,
         sources=names,
         started_by=started_by,
+        started_by_name=started_by_name,
     )
     db.add(run)
     db.flush()

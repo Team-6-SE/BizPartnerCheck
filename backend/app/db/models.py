@@ -104,6 +104,8 @@ class CheckRun(Base):
         # History of a partner and of an organisation, newest first.
         Index("ix_check_runs_partner_started_at", "partner_id", "started_at"),
         Index("ix_check_runs_organization_started_at", "organization_id", "started_at"),
+        # History filtered by user (S6.2).
+        Index("ix_check_runs_organization_started_by", "organization_id", "started_by"),
         # Finding runs left "running" after a crash (T5.1.5).
         Index("ix_check_runs_status", "status"),
     )
@@ -121,6 +123,9 @@ class CheckRun(Base):
     sources: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
     # Who started the run: the Keycloak user ID ("sub"), later also API tokens.
     started_by: Mapped[str | None] = mapped_column(String(64))
+    # The name (or e-mail) of that user at the time of the run, for the history (S6.2).
+    # Empty for runs made before it was stored.
+    started_by_name: Mapped[str | None] = mapped_column(String(255))
     started_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
     )
