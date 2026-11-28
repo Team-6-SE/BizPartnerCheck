@@ -27,6 +27,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.adapters.base import CheckStatus, SourceResult
+from app.checks.evidence import record_evidence
 from app.db.models import CheckResult, CheckRun
 
 logger = logging.getLogger(__name__)
@@ -153,6 +154,8 @@ def finish_run(
                 statuses[result.source] = result.status.value
         run.status = _status_of(run.sources, statuses)
         run.finished_at = now or datetime.now(UTC)
+        # Evidence record in the same transaction (S6.1)
+        record_evidence(db, run, now=run.finished_at)
         db.commit()
     except Exception:
         db.rollback()
@@ -193,6 +196,7 @@ def _close_interrupted(db: Session, run: CheckRun, now: datetime) -> None:
         )
     run.status = INCOMPLETE
     run.finished_at = now
+    record_evidence(db, run, now=now)
 
 
 def close_stale_runs(db: Session, *, now: datetime | None = None) -> int:

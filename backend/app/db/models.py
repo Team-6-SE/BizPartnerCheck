@@ -171,6 +171,38 @@ class CheckResult(Base):
     )
 
 
+class EvidenceRecord(Base):
+    """Tamper-proof record of a finished check run, with its SHA-256 hash (S6.1).
+
+    Append-only: a database trigger refuses UPDATE and DELETE. See docs/evidence-records.md.
+    """
+
+    __tablename__ = "evidence_records"
+    __table_args__ = (
+        UniqueConstraint("run_id", name="uq_evidence_records_run"),
+        Index(
+            "ix_evidence_records_organization_time", "organization_id", "recorded_at"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("organizations.id"), nullable=False
+    )
+    run_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("check_runs.id"), nullable=False
+    )
+    recorded_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    # Canonical JSON. Text and not JSONB, because the hash is over the exact characters.
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    hash_algorithm: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="sha256"
+    )
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+
+
 class SecurityEvent(Base):
     """Security log: sign-ins, failed sign-ins, user and role changes, tokens, exports.
 
