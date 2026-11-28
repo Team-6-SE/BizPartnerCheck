@@ -8,6 +8,7 @@ import { canStartChecks, useRoles } from '@/auth/roles'
 import { Disclaimer, NotCheckedSource, OverallBanner, SourceExplanation } from '@/components/overall-result'
 import { DISCLAIMER } from '@/lib/overall-result'
 import { PageHeader } from '@/components/page-header'
+import { ReportDownload } from '@/components/report-download'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -87,6 +88,8 @@ export function CheckResultPage() {
         actions={
           run && (
             <>
+              {/* The proof report exists once the run is finished (its record is written then). */}
+              {run.status !== 'running' && <ReportDownload runId={run.id} />}
               <Button
                 variant="outline"
                 nativeButton={false}
