@@ -43,6 +43,7 @@ from app.db.session import get_db
 from app.errors import api_error
 from app.partners.router import CheckRead
 from app.tenancy import get_current_organization_id
+from app.platform.status import require_active_organization
 
 logger = logging.getLogger(__name__)
 
@@ -279,6 +280,7 @@ def start_check_run(
     going on, the same run is returned instead of starting another one (so the
     sources are not flooded with requests).
     """
+    require_active_organization(db, organization_id)
     partner = db.scalar(
         select(Partner)
         .where(Partner.id == partner_id, Partner.organization_id == organization_id)
