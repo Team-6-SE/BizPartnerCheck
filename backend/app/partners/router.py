@@ -30,6 +30,7 @@ from app.partners.vat import (
     validate_vat_number,
 )
 from app.tenancy import get_current_organization_id
+from app.platform.status import require_active_organization
 from app.db.models import CheckResult, CheckRun, Organization, Partner
 from app.checks.overall import Level, overall_result, sources_left_out
 from app.checks.runs import RUNNING
@@ -990,6 +991,7 @@ def _run_check(
     Sources that need a VAT number (VIES) refuse partners without one with 409;
     the BMF list can also match the company register number or the name.
     """
+    require_active_organization(db, organization_id)
     partner = db.scalar(
         select(Partner).where(
             Partner.id == partner_id,
