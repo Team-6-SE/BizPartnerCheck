@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { SearchCheckIcon } from 'lucide-react'
+import { HistoryIcon, SearchCheckIcon } from 'lucide-react'
 
 import { startCheckRun, waitForCheckRun, waitingSources, type CheckRun, type RunChange } from '@/api/check-runs'
 import { ApiError, getPartner, listPartnerChecks, type CheckResult, type Partner } from '@/api/partners'
@@ -321,6 +321,17 @@ export function PartnerDetailPage() {
           <CardDescription>
             All stored checks for this partner, newest first. Previous results are preserved.
           </CardDescription>
+          <CardAction>
+            <Button
+              variant="outline"
+              size="sm"
+              nativeButton={false}
+              render={<Link to={`/checks?partner_id=${partner.id}`} viewTransition />}
+            >
+              <HistoryIcon data-icon="inline-start" />
+              All check runs
+            </Button>
+          </CardAction>
         </CardHeader>
 
         <CardContent>

@@ -139,6 +139,8 @@ class RunRead(BaseModel):
     sources: list[str]
     started_at: datetime
     finished_at: datetime | None
+    # Who started the run: the name at that time, else the e-mail (null for older runs).
+    started_by_name: str | None = None
     results: list[CheckRead]
     # GREEN, YELLOW or RED with the reasons (S5.2); null while the run is running.
     overall: OverallRead | None = None
@@ -165,6 +167,7 @@ class RunRead(BaseModel):
             sources=list(run.sources),
             started_at=run.started_at,
             finished_at=run.finished_at,
+            started_by_name=run.started_by_name or run.started_by_email,
             results=[CheckRead.from_result(r) for r in ordered],
             overall=OverallRead.from_run(
                 run,

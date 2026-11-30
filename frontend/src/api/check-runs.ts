@@ -43,6 +43,8 @@ export type CheckRun = {
   sources: string[]
   started_at: string
   finished_at: string | null
+  /** Who started the run, by name at that time; null for older runs. */
+  started_by_name?: string | null
   results: CheckResult[]
   /** GREEN, YELLOW or RED with the reasons; null while the run is running. */
   overall: OverallResult | null

@@ -134,6 +134,7 @@ lost: admin console → Users → `admin@bizpartnercheck.local` → Credentials 
 - Self-registration of new organisations (`/register`, e-mail link in Mailpit): [docs/registration.md](docs/registration.md)
 - Partner directory: search, sorting, archive, partner page: [docs/partner-directory.md](docs/partner-directory.md)
 - Overall result (GREEN, YELLOW, RED), its rules and the result screen: [docs/overall-result.md](docs/overall-result.md)
+- Check history: filters, partner history, detail view, speed with 10,000 runs: [docs/check-history.md](docs/check-history.md)
 - Landing page for visitors (glass cube, globe, how the maps are generated): [docs/landing-page.md](docs/landing-page.md)
 - Look of the app: light/dark theme, page transitions: [docs/look-and-feel.md](docs/look-and-feel.md)
 - Video guides on the dashboard and how to record them again: [docs/video-guides.md](docs/video-guides.md)
