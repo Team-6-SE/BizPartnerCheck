@@ -44,6 +44,15 @@ INTERRUPTED = (
     "The result was not confirmed. Please check again."
 )
 
+# Column lengths of check_runs.started_by_name / started_by_email. The token's name can
+# be longer, which would make saving the run fail.
+NAME_LENGTH = 255
+EMAIL_LENGTH = 320
+
+
+def _cut(value: str | None, length: int) -> str | None:
+    return value[:length] if value else value
+
 
 def start_run(
     db: Session,
@@ -69,8 +78,8 @@ def start_run(
         status=RUNNING,
         sources=names,
         started_by=started_by,
-        started_by_name=started_by_name,
-        started_by_email=started_by_email,
+        started_by_name=_cut(started_by_name, NAME_LENGTH),
+        started_by_email=_cut(started_by_email, EMAIL_LENGTH),
     )
     db.add(run)
     db.flush()

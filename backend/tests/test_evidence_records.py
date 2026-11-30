@@ -154,6 +154,19 @@ def test_database_refuses_update_and_delete(db: Session, statement: str) -> None
         db.execute(text(statement))
 
 
+@pytest.mark.parametrize("allow_delete", ["off", "on"])
+def test_database_refuses_truncate(db: Session, allow_delete: str) -> None:
+    # TRUNCATE fires no row triggers; a statement trigger blocks it, even when deleting
+    # is allowed.
+    finished_run(db, make_partner(db))
+
+    with pytest.raises(DBAPIError, match="append-only"), db.begin_nested():
+        db.execute(
+            text(f"SET LOCAL bizpartnercheck.allow_evidence_delete = '{allow_delete}'")
+        )
+        db.execute(text("TRUNCATE evidence_records"))
+
+
 def test_delete_works_only_with_explicit_permission(db: Session) -> None:
     run = finished_run(db, make_partner(db))
 
@@ -251,6 +264,24 @@ def test_token_without_name_and_email_still_works(client: TestClient, tokens) ->
         "name": None,
         "email": None,
     }
+    assert check["valid"] is True
+
+
+def test_very_long_name_and_email_are_cut(client: TestClient, tokens) -> None:
+    # Keycloak does not limit the name claim; the run must still start (no 500).
+    name = "A" * 1000
+    email = "b" * 400 + "@example.com"
+    client.headers["Authorization"] = f"Bearer {tokens.make(name=name, email=email)}"
+    partner = client.post("/api/v1/partners", json={"vat_number": "ATU12345678"}).json()
+
+    response = client.post(f"/api/v1/partners/{partner['id']}/runs")
+
+    assert response.status_code == 202
+    record = client.get(f"/api/v1/runs/{response.json()['id']}/evidence").json()
+    started_by = record["content"]["started_by"]
+    assert started_by["name"] == "A" * 255
+    assert started_by["email"] == email[:320]
+    check = client.get(f"/api/v1/runs/{response.json()['id']}/evidence/verify").json()
     assert check["valid"] is True
 
 

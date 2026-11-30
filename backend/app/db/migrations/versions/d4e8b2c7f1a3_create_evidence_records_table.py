@@ -61,10 +61,19 @@ def upgrade() -> None:
         "BEFORE UPDATE OR DELETE ON evidence_records "
         "FOR EACH ROW EXECUTE FUNCTION protect_evidence_records()"
     )
+    # TRUNCATE does not fire row triggers, so it needs a statement trigger. The function
+    # raises for every TG_OP except DELETE, so TRUNCATE is refused even with
+    # allow_evidence_delete on.
+    op.execute(
+        "CREATE TRIGGER evidence_records_no_truncate "
+        "BEFORE TRUNCATE ON evidence_records "
+        "FOR EACH STATEMENT EXECUTE FUNCTION protect_evidence_records()"
+    )
 
 
 def downgrade() -> None:
     """Downgrade schema."""
+    op.execute("DROP TRIGGER IF EXISTS evidence_records_no_truncate ON evidence_records")
     op.execute("DROP TRIGGER IF EXISTS evidence_records_append_only ON evidence_records")
     op.execute("DROP FUNCTION IF EXISTS protect_evidence_records()")
     op.drop_index('ix_evidence_records_organization_time', table_name='evidence_records')
