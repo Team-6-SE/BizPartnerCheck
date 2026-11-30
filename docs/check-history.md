@@ -41,9 +41,10 @@ Both endpoints are open to the roles that can read (org-admin, checker, reviewer
 
 ### Who started a run
 
-`check_runs.started_by_name` (migration `b7d2e9c4a1f0`) stores the user's name (or e-mail) from the token
-when the run starts. The name is evidence like the rest of the run: renaming a user later does not change
-old runs. Runs from before this column are shown as "Unknown user".
+Runs store the user's name and e-mail from the token when they start (`started_by_name`,
+`started_by_email`, added with the evidence records in SCRUM-38). The history shows the name, or the e-mail
+when the token had no name; renaming a user later does not change old runs. Runs from before these
+columns are shown as "Unknown user". Migration `b7d2e9c4a1f0` adds the index for the user filter.
 
 ## The overall result in SQL
 
@@ -80,7 +81,9 @@ Measured locally: 10–20 ms without the overall filter, about 65 ms with it. In
 
 - **History** (`/checks`): the table with all filters. The filters are in the address
   (`/checks?overall=RED&from=2026-11-01`), so a filtered list can be bookmarked or sent to a colleague.
-  Text filters wait 300 ms after the last key press.
+  Text filters wait 300 ms after the last key press. While a run on the page is
+  still running, the page reloads every 3 s until it has its result. A date range that ends before it starts
+  is not sent; the page explains it instead.
 - **Detail view** (`/checks/{id}`): the existing result screen. For a finished run it says that the stored
   result cannot be changed, when it finished and who started it. Nothing on it edits the run.
   **Check again** starts a new run and opens it; the old one stays as it was. Reviewers do not see the

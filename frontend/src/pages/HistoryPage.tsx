@@ -23,6 +23,8 @@ import { LEVEL_SHORT } from '@/lib/overall-result'
 
 const SEARCH_DELAY_MS = 300
 const PAGE_SIZE = 20
+// The backend finishes every run within 30 s.
+const RUNNING_RELOAD_MS = 3000
 const LEVELS: OverallLevel[] = ['GREEN', 'YELLOW', 'RED']
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -82,7 +84,11 @@ export function HistoryPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [partnerInput, identifierInput, partner, identifier])
 
+  const rangeInvalid = Boolean(from && to && from > to)
+
   useEffect(() => {
+    // The inline message explains it; the backend would only refuse the same range again.
+    if (rangeInvalid) return
     const controller = new AbortController()
     setLoadState({ status: 'loading' })
     listHistory(
@@ -119,7 +125,15 @@ export function HistoryPage() {
       })
     return () => controller.abort()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [partnerId, partner, identifier, from, to, overall, startedBy, page, reloadKey])
+  }, [partnerId, partner, identifier, from, to, overall, startedBy, page, reloadKey, rangeInvalid])
+
+  // A run on this page is still running: load the page again until it has its result.
+  const hasRunning = loadState.status === 'ready' && items.some((item) => item.status === 'running')
+  useEffect(() => {
+    if (!hasRunning) return
+    const timer = window.setTimeout(() => setReloadKey((key) => key + 1), RUNNING_RELOAD_MS)
+    return () => window.clearTimeout(timer)
+  }, [hasRunning, items])
 
   useEffect(() => {
     listHistoryUsers()
@@ -144,7 +158,6 @@ export function HistoryPage() {
   }, [partnerId])
 
   const filtered = Boolean(partnerId || partner || identifier || from || to || overall || startedBy)
-  const rangeInvalid = Boolean(from && to && from > to)
 
   function clearFilters() {
     setPartnerInput('')
@@ -273,7 +286,7 @@ export function HistoryPage() {
             </div>
           )}
 
-          {loadState.status === 'error' && (
+          {!rangeInvalid && loadState.status === 'error' && (
             <Alert variant="destructive">
               <AlertTitle>Could Not Load the History</AlertTitle>
               <AlertDescription>{loadState.message}</AlertDescription>
@@ -285,7 +298,7 @@ export function HistoryPage() {
             </Alert>
           )}
 
-          {loadState.status === 'loading' && items.length === 0 && (
+          {!rangeInvalid && loadState.status === 'loading' && items.length === 0 && (
             <div className="flex flex-col gap-2" role="status" aria-label="Loading the history…">
               <Skeleton className="h-10 w-full" />
               <Skeleton className="h-10 w-full" />
@@ -293,7 +306,7 @@ export function HistoryPage() {
             </div>
           )}
 
-          {loadState.status === 'ready' && items.length === 0 && (
+          {!rangeInvalid && loadState.status === 'ready' && items.length === 0 && (
             <Empty className="border">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
@@ -309,7 +322,7 @@ export function HistoryPage() {
             </Empty>
           )}
 
-          {items.length > 0 && loadState.status !== 'error' && (
+          {!rangeInvalid && items.length > 0 && loadState.status !== 'error' && (
             <>
               <Table aria-busy={loadState.status === 'loading'}>
                 <TableHeader>
