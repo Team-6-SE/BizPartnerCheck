@@ -48,6 +48,7 @@ def make_run(
     started_at: datetime = NOW,
     started_by: str | None = "user-1",
     started_by_name: str | None = "Anna Muster",
+    started_by_email: str | None = None,
     status: str | None = None,
     sources: list[str] = SOURCES,
 ) -> CheckRun:
@@ -61,6 +62,7 @@ def make_run(
         sources=sources,
         started_by=started_by,
         started_by_name=started_by_name,
+        started_by_email=started_by_email,
         started_at=started_at,
         finished_at=None if status == "running" else started_at + timedelta(seconds=3),
     )
@@ -333,6 +335,24 @@ def test_a_new_run_stores_the_name_of_who_started_it(
     assert item["started_by_name"] == "Anna Muster"
     detail = client.get(f"/api/v1/runs/{item['id']}").json()
     assert detail["started_by_name"] == "Anna Muster"
+
+
+def test_without_a_name_the_e_mail_is_shown(client: TestClient, db: Session) -> None:
+    run = make_run(
+        db,
+        make_partner(db),
+        started_by="user-9",
+        started_by_name=None,
+        started_by_email="nora@example.com",
+    )
+
+    item = client.get(URL).json()["items"][0]
+    detail = client.get(f"/api/v1/runs/{run.id}").json()
+    users = client.get(f"{URL}/users").json()
+
+    assert item["started_by_name"] == "nora@example.com"
+    assert detail["started_by_name"] == "nora@example.com"
+    assert users == [{"id": "user-9", "name": "nora@example.com"}]
 
 
 # --- Roles and isolation -------------------------------------------------------

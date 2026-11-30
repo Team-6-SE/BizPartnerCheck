@@ -63,7 +63,8 @@ class HistoryItem(BaseModel):
     sources: list[str]
     started_at: datetime
     finished_at: datetime | None
-    # Keycloak user ID and the name at the time of the run (null for older runs).
+    # Keycloak user ID and the name (else e-mail) at the time of the run; null for
+    # older runs.
     started_by: str | None
     started_by_name: str | None
     # GREEN, YELLOW or RED with a short explanation; null while the run is running.
@@ -254,8 +255,10 @@ def list_history_users(
     db: DbSession, organization_id: OrganizationId
 ) -> list[HistoryUser]:
     """Everyone who started a run in this organisation, by name (for the user filter)."""
+    # The name from the token, else the e-mail (runs store both since SCRUM-38).
+    shown_name = func.coalesce(CheckRun.started_by_name, CheckRun.started_by_email)
     rows = db.execute(
-        select(CheckRun.started_by, CheckRun.started_by_name)
+        select(CheckRun.started_by, shown_name)
         .where(
             CheckRun.organization_id == organization_id,
             CheckRun.started_by.is_not(None),
@@ -263,7 +266,7 @@ def list_history_users(
         # The latest name with a value, if there is one.
         .order_by(
             CheckRun.started_by,
-            CheckRun.started_by_name.is_(None),
+            shown_name.is_(None),
             CheckRun.started_at.desc(),
         )
         .ext(distinct_on(CheckRun.started_by))
@@ -327,7 +330,7 @@ def _item(run: CheckRun, partner: Partner, statuses: dict[str, str]) -> HistoryI
         started_at=run.started_at,
         finished_at=run.finished_at,
         started_by=run.started_by,
-        started_by_name=run.started_by_name,
+        started_by_name=run.started_by_name or run.started_by_email,
         overall_level=level,
         overall_summary=summary,
     )
