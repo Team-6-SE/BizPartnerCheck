@@ -121,6 +121,10 @@ class CheckRun(Base):
     sources: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
     # Who started the run: the Keycloak user ID ("sub"), later also API tokens.
     started_by: Mapped[str | None] = mapped_column(String(64))
+    # Name and e-mail from the token at the start. The evidence record is written when the
+    # run finishes (often by the worker, without a token), so they are kept here.
+    started_by_name: Mapped[str | None] = mapped_column(String(255))
+    started_by_email: Mapped[str | None] = mapped_column(String(320))
     started_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
     )

@@ -53,6 +53,8 @@ def new_run(db: Session, partner: Partner) -> CheckRun:
         partner_id=partner.id,
         sources=SOURCES,
         started_by="user-123",
+        started_by_name="Anna Muster",
+        started_by_email="anna@example.com",
     )
     run.started_at = STARTED
     db.commit()
@@ -87,7 +89,12 @@ def test_finished_run_is_stored_with_all_fields(db: Session) -> None:
     assert content["status"] == "incomplete"
     assert content["started_at"] == "2026-11-28T09:00:00.123456Z"
     assert content["finished_at"] == "2026-11-28T09:00:04.000000Z"
-    assert content["started_by"] == {"type": "user", "id": "user-123"}
+    assert content["started_by"] == {
+        "type": "user",
+        "id": "user-123",
+        "name": "Anna Muster",
+        "email": "anna@example.com",
+    }
     assert content["inputs"]["vat_number"] == "ATU33864707"
     assert content["inputs"]["company_name"] == "Muster Bau GmbH"
 
@@ -214,9 +221,52 @@ def test_api_returns_and_verifies_the_record(client: TestClient) -> None:
 
     expected = hashlib.sha256(record["canonical_json"].encode()).hexdigest()
     assert record["content_hash"] == expected
-    assert record["content"]["started_by"] == {"type": "user", "id": "user-1"}
+    # Name and e-mail come from the token of the user who started the run.
+    assert record["content"]["started_by"] == {
+        "type": "user",
+        "id": "user-1",
+        "name": "Anna Muster",
+        "email": "anna@example.com",
+    }
+    assert '"name":"Anna Muster"' in record["canonical_json"]  # part of the hash
     assert check["valid"] is True
     assert check["stored_hash"] == check["computed_hash"]
+
+
+def test_token_without_name_and_email_still_works(client: TestClient, tokens) -> None:
+    # API tokens don't exist yet; a token without name and e-mail (like a Keycloak
+    # service account) is the closest case today.
+    client.headers["Authorization"] = (
+        f"Bearer {tokens.make(sub='svc-1', name=None, email=None)}"
+    )
+    partner = client.post("/api/v1/partners", json={"vat_number": "ATU12345678"}).json()
+    run = client.post(f"/api/v1/partners/{partner['id']}/runs").json()
+
+    record = client.get(f"/api/v1/runs/{run['id']}/evidence").json()
+    check = client.get(f"/api/v1/runs/{run['id']}/evidence/verify").json()
+
+    assert record["content"]["started_by"] == {
+        "type": "user",
+        "id": "svc-1",
+        "name": None,
+        "email": None,
+    }
+    assert check["valid"] is True
+
+
+def test_changed_name_on_the_run_is_found(db: Session) -> None:
+    run = finished_run(db, make_partner(db))
+    db.execute(
+        update(CheckRun)
+        .where(CheckRun.id == run.id)
+        .values(started_by_name="Someone Else")
+    )
+
+    result = verify_evidence(db, record_of(db, run))
+
+    assert result["hash_valid"]
+    assert not result["valid"]
+    assert result["differences"] == ["started_by"]
 
 
 def test_other_organisations_record_gives_404(client: TestClient, db: Session) -> None:

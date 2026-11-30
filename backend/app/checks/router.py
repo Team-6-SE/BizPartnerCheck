@@ -310,6 +310,8 @@ def start_check_run(
         partner_id=partner.id,
         sources=run_sources(),
         started_by=user.id,
+        started_by_name=user.name,
+        started_by_email=user.email,
     )
     db.commit()
     try:

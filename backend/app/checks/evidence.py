@@ -52,8 +52,14 @@ def run_data(db: Session, run_id: uuid.UUID) -> dict[str, Any]:
         "sources": list(run.sources),
         "started_at": utc(run.started_at),
         "finished_at": utc(run.finished_at),
-        # Only users can start runs for now (no API tokens yet).
-        "started_by": {"type": "user", "id": run.started_by},
+        # Only users can start runs for now (no API tokens yet). Name and e-mail are
+        # empty for runs started before they were saved, or by a token without them.
+        "started_by": {
+            "type": "user",
+            "id": run.started_by,
+            "name": run.started_by_name,
+            "email": run.started_by_email,
+        },
         "results": [
             {
                 "result_id": str(r.id),

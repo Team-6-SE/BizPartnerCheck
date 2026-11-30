@@ -52,8 +52,14 @@ def start_run(
     partner_id: uuid.UUID,
     sources: Iterable[str],
     started_by: str | None,
+    started_by_name: str | None = None,
+    started_by_email: str | None = None,
 ) -> CheckRun:
-    """Create a running run. The caller commits (e.g. together with the queue job)."""
+    """Create a running run. The caller commits (e.g. together with the queue job).
+
+    Name and e-mail come from the token now; the evidence record is written later,
+    when the run finishes, and needs them then.
+    """
     names = list(dict.fromkeys(sources))  # keep the order, drop duplicates
     if not names:
         raise ValueError("A check run needs at least one source.")
@@ -63,6 +69,8 @@ def start_run(
         status=RUNNING,
         sources=names,
         started_by=started_by,
+        started_by_name=started_by_name,
+        started_by_email=started_by_email,
     )
     db.add(run)
     db.flush()

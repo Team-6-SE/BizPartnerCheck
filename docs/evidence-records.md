@@ -12,10 +12,15 @@ Every finished run (`complete` or `incomplete`) gets one row in `evidence_record
 transaction that finishes the run (`finish_run`, and `_close_interrupted` after a crash), so a finished run never
 exists without its record. Code: `backend/app/checks/evidence.py`.
 
-**What it holds:** record ID and time, run ID, status, sources, start and end time, who started it
-(`{"type": "user", "id": "<Keycloak ID>"}`), the partner's inputs at that time (VAT number, FN, name, our own VAT
-number), every result (status, retrieval time, list version, explanation, raw answer) and the overall result with
-the disclaimer.
+**What it holds:** record ID and time, run ID, status, sources, start and end time, who started it, the partner's
+inputs at that time (VAT number, FN, name, our own VAT number), every result (status, retrieval time, list version,
+explanation, raw answer) and the overall result with the disclaimer.
+
+**Who started it:** `{"type": "user", "id": "<Keycloak ID>", "name": "Anna Muster", "email": "anna@example.com"}`.
+Name and e-mail are only in the token when the run starts, but the record is written when it finishes (often by the
+worker, which has no token). So `start_run` saves them on the run (`check_runs.started_by_name`,
+`started_by_email`) and the record copies them from there. They are part of the hash, and `/verify` compares them
+with the run like the other run fields. They are empty for a token without name or e-mail.
 
 **Hash:** the record is saved as canonical JSON (sorted keys, no spaces, times in UTC like
 `2026-11-28T09:00:04.000000Z`) in a text column, plus its SHA-256. Text and not JSONB, because JSONB can reformat
@@ -44,7 +49,10 @@ Other organisations' runs, running runs and runs from before this feature give `
 ## Not done yet
 
 - Runs that finished before the migration have no record.
-- Only the Keycloak user ID is stored, not the name (comes with S6.2). API tokens don't exist yet.
+- API tokens don't exist yet. Their runs will need their own `type` (e.g. `api_token`) in `started_by`.
+- The check history branch (S6.2) adds `started_by_name` too. The migration uses `ADD COLUMN IF NOT EXISTS`, so
+  the order of merging does not matter, but the branch merged second must point its migration at the other one
+  (one Alembic head).
 
 ## Tests
 
