@@ -27,6 +27,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.adapters.base import CheckStatus, SourceResult
+from app.checks.evidence import record_evidence
 from app.db.models import CheckResult, CheckRun
 
 logger = logging.getLogger(__name__)
@@ -43,6 +44,15 @@ INTERRUPTED = (
     "The result was not confirmed. Please check again."
 )
 
+# Column lengths of check_runs.started_by_name / started_by_email. The token's name can
+# be longer, which would make saving the run fail.
+NAME_LENGTH = 255
+EMAIL_LENGTH = 320
+
+
+def _cut(value: str | None, length: int) -> str | None:
+    return value[:length] if value else value
+
 
 def start_run(
     db: Session,
@@ -52,8 +62,13 @@ def start_run(
     sources: Iterable[str],
     started_by: str | None,
     started_by_name: str | None = None,
+    started_by_email: str | None = None,
 ) -> CheckRun:
-    """Create a running run. The caller commits (e.g. together with the queue job)."""
+    """Create a running run. The caller commits (e.g. together with the queue job).
+
+    Name and e-mail come from the token now; the evidence record is written later,
+    when the run finishes, and needs them then.
+    """
     names = list(dict.fromkeys(sources))  # keep the order, drop duplicates
     if not names:
         raise ValueError("A check run needs at least one source.")
@@ -63,7 +78,8 @@ def start_run(
         status=RUNNING,
         sources=names,
         started_by=started_by,
-        started_by_name=started_by_name,
+        started_by_name=_cut(started_by_name, NAME_LENGTH),
+        started_by_email=_cut(started_by_email, EMAIL_LENGTH),
     )
     db.add(run)
     db.flush()
@@ -155,6 +171,8 @@ def finish_run(
                 statuses[result.source] = result.status.value
         run.status = _status_of(run.sources, statuses)
         run.finished_at = now or datetime.now(UTC)
+        # Evidence record in the same transaction (S6.1)
+        record_evidence(db, run, now=run.finished_at)
         db.commit()
     except Exception:
         db.rollback()
@@ -195,6 +213,7 @@ def _close_interrupted(db: Session, run: CheckRun, now: datetime) -> None:
         )
     run.status = INCOMPLETE
     run.finished_at = now
+    record_evidence(db, run, now=now)
 
 
 def close_stale_runs(db: Session, *, now: datetime | None = None) -> int:

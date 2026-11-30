@@ -26,6 +26,7 @@ from app.db.models import (
     BmfListEntry,
     CheckResult,
     CheckRun,
+    EvidenceRecord,
     Organization,
     Partner,
     SecurityEvent,
@@ -237,6 +238,7 @@ def database_ready() -> None:
         "partners",
         "check_results",
         "check_runs",
+        "evidence_records",
         "security_events",
         "bmf_list_entries",
     }
@@ -263,6 +265,10 @@ def db(database_ready: None) -> Iterator[Session]:
         join_transaction_mode="create_savepoint",
         expire_on_commit=False,
     )
+    # Evidence records are append-only too; this transaction may empty them (rolled back).
+    session.execute(text("SET LOCAL bizpartnercheck.allow_evidence_delete = 'on'"))
+    session.execute(delete(EvidenceRecord))
+    session.execute(text("SET LOCAL bizpartnercheck.allow_evidence_delete = 'off'"))
     session.execute(delete(CheckResult))
     session.execute(delete(CheckRun))
     session.execute(delete(Partner))

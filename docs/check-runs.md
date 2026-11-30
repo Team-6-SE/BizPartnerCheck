@@ -71,6 +71,8 @@ A finished run also has `overall`: GREEN, YELLOW or RED with the reasons (S5.2,
   (`record_result`), so polling shows the progress source by source.
 - At the end `finish_run` adds `ERROR` for sources that did not answer and sets the final
   status, under a lock on the run row, so a result can never be added to a finished run.
+- In the same transaction it saves the evidence record of the run (S6.1,
+  [evidence-records.md](evidence-records.md)).
 
 ## Code
 
