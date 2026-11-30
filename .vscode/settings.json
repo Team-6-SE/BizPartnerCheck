@@ -7,5 +7,6 @@
     }
   },
   "ruff.nativeServer": "on",
-  "python.defaultInterpreterPath": "${workspaceFolder}/backend/.venv/Scripts/python.exe"
+  "python.defaultInterpreterPath": "${workspaceFolder}/backend/.venv/Scripts/python.exe",
+  "python.terminal.useEnvFile": true
 }

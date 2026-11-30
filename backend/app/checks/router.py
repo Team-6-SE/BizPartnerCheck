@@ -2,6 +2,8 @@
 
     POST /api/v1/partners/{partner_id}/runs   start a run -> 202 with the run
     GET  /api/v1/runs/{run_id}                status and the results so far
+    GET  /api/v1/runs/{run_id}/evidence       evidence record of a run (S6.1)
+    GET  /api/v1/runs/{run_id}/evidence/verify  check its hash
 
 The start returns at once; the sources are asked after the response, by the Celery
 worker when CELERY_BROKER_URL is set, else in the API process (app/checks/queue.py).
@@ -9,10 +11,11 @@ Clients poll GET until the status is "complete" or "incomplete". Runs of other
 organisations give 404.
 """
 
+import json
 import logging
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, status
 from pydantic import BaseModel
@@ -28,6 +31,7 @@ from app.adapters.gisa import get_gisa_adapter
 from app.adapters.hfu import get_hfu_adapter
 from app.adapters.vies import get_vies_adapter
 from app.auth import AuthenticatedUser
+from app.checks.evidence import verify_evidence
 from app.checks.executor import SessionFactory, get_session_factory
 from app.checks.overall import DISCLAIMER, Level, overall_result, sources_left_out
 from app.checks.queue import RunDispatcher, get_run_dispatcher
@@ -38,7 +42,7 @@ from app.checks.runs import (
     is_stale,
     start_run,
 )
-from app.db.models import CheckResult, CheckRun, Partner
+from app.db.models import CheckResult, CheckRun, EvidenceRecord, Partner
 from app.db.session import get_db
 from app.errors import api_error
 from app.partners.router import CheckRead
@@ -306,6 +310,8 @@ def start_check_run(
         partner_id=partner.id,
         sources=run_sources(),
         started_by=user.id,
+        started_by_name=user.name,
+        started_by_email=user.email,
     )
     db.commit()
     try:
@@ -348,3 +354,69 @@ def get_check_run(
     return RunRead.from_run(
         run, _results(db, run), _previous_run(db, run), partner=partner
     )
+
+
+class EvidenceRead(BaseModel):
+    """The evidence record of a finished run (S6.1)."""
+
+    id: uuid.UUID
+    run_id: uuid.UUID
+    recorded_at: datetime
+    hash_algorithm: str
+    content_hash: str
+    # The exact text the hash was computed over, so anyone can check it.
+    canonical_json: str
+    content: dict[str, Any]
+
+
+class VerificationRead(BaseModel):
+    valid: bool
+    hash_valid: bool
+    matches_stored_run: bool
+    stored_hash: str
+    computed_hash: str
+    differences: list[str]
+
+
+def get_evidence_record(
+    db: Session, run_id: uuid.UUID, organization_id: uuid.UUID
+) -> EvidenceRecord:
+    record = db.scalar(
+        select(EvidenceRecord).where(
+            EvidenceRecord.run_id == run_id,
+            EvidenceRecord.organization_id == organization_id,
+        )
+    )
+    if record is None:
+        raise api_error(
+            status.HTTP_404_NOT_FOUND,
+            "evidence_not_found",
+            "There is no evidence record for this check run.",
+        )
+    return record
+
+
+@router.get("/runs/{run_id}/evidence", response_model=EvidenceRead)
+def get_evidence(
+    run_id: uuid.UUID, db: DbSession, organization_id: OrganizationId
+) -> EvidenceRead:
+    """The evidence record of a finished run, with its SHA-256 hash."""
+    record = get_evidence_record(db, run_id, organization_id)
+    return EvidenceRead(
+        id=record.id,
+        run_id=record.run_id,
+        recorded_at=record.recorded_at,
+        hash_algorithm=record.hash_algorithm,
+        content_hash=record.content_hash,
+        canonical_json=record.content,
+        content=json.loads(record.content),
+    )
+
+
+@router.get("/runs/{run_id}/evidence/verify", response_model=VerificationRead)
+def verify_run_evidence(
+    run_id: uuid.UUID, db: DbSession, organization_id: OrganizationId
+) -> VerificationRead:
+    """Compute the hash again and compare the record with the stored run."""
+    record = get_evidence_record(db, run_id, organization_id)
+    return VerificationRead(**verify_evidence(db, record))
