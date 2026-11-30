@@ -29,3 +29,10 @@ export function useRoles(): ReadonlySet<string> {
   const accessToken = useAuth().user?.access_token
   return useMemo(() => rolesFromAccessToken(accessToken), [accessToken])
 }
+
+/** Roles that may start checks and change partners; "reviewer" only reads (app/auth.py). */
+export const WRITE_ROLES = ['org-admin', 'checker'] as const
+
+export function canStartChecks(roles: ReadonlySet<string>): boolean {
+  return WRITE_ROLES.some((role) => roles.has(role))
+}

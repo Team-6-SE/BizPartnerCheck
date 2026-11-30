@@ -152,7 +152,7 @@ and writes to the database, so it only runs on request:
 $env:RUN_PERFORMANCE_TESTS="1"; uv run pytest tests/test_check_run_performance.py -s
 ```
 
-## Not done yet
+## History (S6.2)
 
-- A "Check again" button on the result screen (`/checks/...`) follows with S6.2 (history and
-  detail view); today it is in the partner list and on the partner page.
+All runs of the organisation, with filters, and the "Check again" button on the result screen
+(`/checks/...`): [check-history.md](check-history.md).

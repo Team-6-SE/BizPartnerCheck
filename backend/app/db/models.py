@@ -104,6 +104,8 @@ class CheckRun(Base):
         # History of a partner and of an organisation, newest first.
         Index("ix_check_runs_partner_started_at", "partner_id", "started_at"),
         Index("ix_check_runs_organization_started_at", "organization_id", "started_at"),
+        # History filtered by user (S6.2).
+        Index("ix_check_runs_organization_started_by", "organization_id", "started_by"),
         # Finding runs left "running" after a crash (T5.1.5).
         Index("ix_check_runs_status", "status"),
     )
