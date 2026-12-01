@@ -179,6 +179,16 @@ Organization admins manage their users in the app (**Users**). The Keycloak cons
   **Users** → the user → switch off **Temporarily locked**.
 - giving someone the `platform-admin` role: **Users** → the user → **Role mapping**.
 
+### Platform administration
+
+A user with the `platform-admin` role sees **Organizations** in the app: every customer organization with its
+number of users and checks. **Suspend** stops an organization from starting new checks (its users can still sign in
+and read their data); **Reactivate** undoes it. **Delete** removes an organization with all its partners and
+checks for good; it only works when the organization is suspended, has no users left and its name is typed in.
+Every one of these actions is written to the security log. Details: [platform-administration.md](platform-administration.md).
+
+![Organizations page for platform administrators](user-guide/images/platform-organizations.png)
+
 ### Yearly tasks
 
 - The **GISA API key** is personal and expires after one year. Request a new one at gisa.gv.at, put it in
@@ -193,7 +203,7 @@ Organization admins manage their users in the app (**Users**). The Keycloak cons
 
 | File | Contents |
 |---|---|
-| `bizpartnercheck_<time>.dump` | Organizations, partners, all check runs and results, security log, BMF list |
+| `bizpartnercheck_<time>.dump` | Organizations, partners, all check runs and results, evidence records, security log, BMF list |
 | `keycloak_<time>.dump` | Users, password hashes, authenticator apps, roles |
 
 Both are needed for a full restore. `deploy.env` is not in the backup: keep a copy in your password manager.

@@ -79,6 +79,7 @@ The dashboard is the start page after sign-in. It shows how many partners your o
 | **API Tokens** | Connect ERP or accounting software (coming in a later release) |
 | **Users** | Invite colleagues and give them roles (organization admins) |
 | **Settings** | Look of the app, video guides, details of your organization |
+| **Organizations** | Customer organizations (platform administrators only, see the installation guide) |
 
 ![Dashboard](images/dashboard.png)
 
@@ -118,7 +119,10 @@ Every check is stored with date, time and the answer of each source. A new check
 
 ## 6. Read the result
 
-The result page shows the overall result at the top and a card for each source below it.
+The result page shows who checked the partner and when, the overall result at the top and a card for each source
+below it. **Partner history** lists all checks of this partner, **Back to partner** opens the partner page and
+**Check again** starts a new check. The line with the lock says that this result is stored and can never be
+changed, also not by an admin.
 
 ![Check result](images/check-result.png)
 
@@ -155,10 +159,9 @@ result means that not every source answered in time.
 
 ![History](images/history.png)
 
-Choose **Open** to see the stored result exactly as it was at the time of the check. Stored check runs cannot be
-changed by anyone, so they serve as proof that you checked the partner.
-
-![A stored check run](images/history-detail.png)
+Choose **Open** to see the stored result exactly as it was at the time of the check (the result page from
+[section 6](#6-read-the-result)). Stored check runs cannot be changed by anyone, so they serve as proof that you
+checked the partner. Runs of archived partners stay in the history.
 
 ## 9. Edit, archive and restore partners
 

@@ -200,12 +200,14 @@ The style (modular monolith, Docker Compose on one VM) and the containers are as
 | Worker always used | The worker runs check runs from Redis when `CELERY_BROKER_URL` is set (always on the server). Without it, the API runs checks itself, which keeps local development simple ([check-runs.md](check-runs.md)). |
 | HFU as live query | Live query per check against the ÖGK service ([hfu.md](hfu.md)). |
 | Modules `api`, `services`, `engine`, `sources`, `jobs` | One package per feature instead (layout below). Rules are in `checks/overall.py` (pure Python), sources in `adapters/`. |
-| PDF reports, SHA-256 evidence hash, API tokens, platform administration, risk rules | Not in Release 1.0. The pages for API tokens, New Check and Organizations show "Coming soon". |
+| SHA-256 over every finished run, append-only | Built: one `evidence_records` row per finished run, canonical JSON + SHA-256, written in the same transaction, `UPDATE`/`DELETE` blocked by a trigger, `/verify` endpoint ([evidence-records.md](evidence-records.md)). The hash is not yet printed on a PDF report. |
+| Platform administration | Built: suspend, reactivate and delete organizations ([platform-administration.md](platform-administration.md)). |
+| PDF reports, API tokens, risk rules | Not in Release 1.0. The pages for API tokens and New Check show "Coming soon". |
 | `react-i18next` for DE/EN | Registration and Keycloak sign-in pages are DE/EN; the app itself is in English. |
 
 What protects the data in 1.0: every query is filtered by the organization in the token (`tenancy.py`), roles
-are checked on every route (`auth.py`), check results are only ever added, never changed, and admins sign in with
-a second factor.
+are checked on every route (`auth.py`), finished runs are sealed as evidence records that cannot be changed, and admins sign
+in with a second factor.
 
 ### Repository layout
 
@@ -216,13 +218,15 @@ bizpartnercheck/
 │   ├── auth.py           # JWT validation, roles
 │   ├── tenancy.py        # organization of the signed-in user
 │   ├── adapters/         # one adapter per source (VIES, BMF, HFU, Firmenbuch, GISA) + fakes, time limits
-│   ├── checks/           # check runs: start, queue, executor, Celery tasks, overall result
+│   ├── checks/           # check runs: start, queue, executor, Celery tasks, overall result,
+│   │                     # evidence records, history
 │   ├── partners/         # partner directory, VAT / FN validation
 │   ├── bmf/              # BMF list import (feed, importer, name matching)
 │   ├── security/         # security log, Keycloak admin clients
 │   ├── users/            # organization user management
 │   ├── organization/     # organization settings
 │   ├── registration/     # self-registration
+│   ├── platform/         # platform administration of organizations
 │   ├── worker.py         # Celery app
 │   └── db/               # SQLAlchemy models, Alembic migrations
 ├── frontend/src/         # React + TypeScript (Vite): pages/, components/, api/, auth/

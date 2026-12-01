@@ -87,6 +87,7 @@ zu **Partners**. Das Menü links führt zu allen Seiten:
 | **API Tokens** | ERP- oder Buchhaltungssoftware anbinden (kommt in einem späteren Release) |
 | **Users** | Kolleginnen und Kollegen einladen und Rollen vergeben (Organisations-Admins) |
 | **Settings** | Aussehen der App, Video-Anleitungen, Daten Ihrer Organisation |
+| **Organizations** | Kundenorganisationen (nur Plattform-Administratoren, siehe Installationsanleitung) |
 
 ![Dashboard](images/dashboard.png)
 
@@ -128,7 +129,10 @@ nie eine alte.
 
 ## 6. Das Ergebnis lesen
 
-Die Ergebnisseite zeigt oben das Gesamtergebnis und darunter eine Karte pro Quelle.
+Die Ergebnisseite zeigt, wer den Partner wann geprüft hat, oben das Gesamtergebnis und darunter eine Karte pro
+Quelle. **Partner history** listet alle Prüfungen dieses Partners, **Back to partner** öffnet die Partnerseite und
+**Check again** startet eine neue Prüfung. Die Zeile mit dem Schloss besagt, dass dieses Ergebnis gespeichert ist
+und nie mehr geändert werden kann, auch nicht von einem Admin.
 
 ![Prüfergebnis](images/check-result.png)
 
@@ -166,10 +170,9 @@ geantwortet haben.
 
 ![History](images/history.png)
 
-**Open** zeigt das gespeicherte Ergebnis genau so, wie es zum Zeitpunkt der Prüfung war. Gespeicherte Prüfungen
-kann niemand ändern. Sie dienen deshalb als Nachweis, dass Sie den Partner geprüft haben.
-
-![Eine gespeicherte Prüfung](images/history-detail.png)
+**Open** zeigt das gespeicherte Ergebnis genau so, wie es zum Zeitpunkt der Prüfung war (die Ergebnisseite aus
+[Abschnitt 6](#6-das-ergebnis-lesen)). Gespeicherte Prüfungen kann niemand ändern. Sie dienen deshalb als
+Nachweis, dass Sie den Partner geprüft haben. Prüfungen archivierter Partner bleiben in der History.
 
 ## 9. Partner bearbeiten, archivieren und wiederherstellen
 

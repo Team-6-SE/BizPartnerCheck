@@ -41,8 +41,10 @@ First release for customers. Date: the day the `v1.0.0` tag is set.
     licences), when the API keys are set (SCRUM-43, SCRUM-44).
 - **Overall result** Green / Yellow / Red with a plain explanation per source and a disclaimer on every result
   (SCRUM-46).
-- **Check history**: every check run is stored and cannot be changed; history page with filters and a
-  read-only view of each run (SCRUM-47).
+- **Evidence records**: every finished check run is sealed with a SHA-256 hash over its full content and
+  cannot be changed or deleted afterwards; the API can verify a record (SCRUM-38).
+- **Check history**: all check runs of the organization with filters (partner, number, dates, result, who
+  checked) and a read-only view of each stored run (SCRUM-47).
 
 ### Organizations, users and security
 
@@ -53,10 +55,12 @@ First release for customers. Date: the day the `v1.0.0` tag is set.
 - Users and roles: organization admins invite users and give the roles Org Admin, Checker or Reviewer
   (SCRUM-49).
 - Organization admins must use an authenticator app; security log with filters and CSV export (SCRUM-51).
+- Platform administration: suspend, reactivate and delete customer organizations (SCRUM-50).
 
 ### App
 
 - Landing page, light and dark theme, page transitions and four video guides for new users (SCRUM-56).
+- Page description for search engines (SCRUM-228).
 
 ### Operations and documentation
 
@@ -68,8 +72,8 @@ First release for customers. Date: the day the `v1.0.0` tag is set.
 
 ### Not in this release
 
-New Check form, API tokens for ERP software, PDF reports and platform administration show "Coming soon" in the
-app and come in later releases.
+The New Check form and API tokens for ERP software show "Coming soon" in the app. PDF reports come in a
+later release.
 
 ### Known limitations
 
