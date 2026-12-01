@@ -11,6 +11,10 @@ who started the run, the partner, the overall result, every result with source a
 
 - **Languages:** headings and status words are translated (`Befund (FINDING)`). Texts from the record
   (explanations, summary) are printed as stored, in English. The German report adds the German disclaimer.
+- **Times** are written for people, in UTC like the record: `28.11.2026, 18:00 UTC` (DE) and
+  `28 Nov 2026, 18:00 UTC` (EN). Seconds are left out; the exact times stay in the record and its hash.
+- **Who started the check:** name and e-mail from the record (`Anna Muster (anna@example.com)`). Only if both are
+  missing (a token without them) the user ID is shown.
 - **Changed record:** if the hash does not match, the API answers `409 evidence_tampered` and makes no PDF.
 - **Same rules as the run endpoints:** other organisations' runs give `404`.
 - Every download is written to the security log (`DATA_EXPORTED`), like the CSV export.

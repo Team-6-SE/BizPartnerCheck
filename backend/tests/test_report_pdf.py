@@ -10,7 +10,7 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.db.models import EvidenceRecord, SecurityEvent
-from app.reports.pdf import DISCLAIMER_DE, status_word
+from app.reports.pdf import DISCLAIMER_DE, person_text, status_word, time_text
 from tests.test_evidence_records import finished_run, make_partner
 
 COMPANY = "Łódź Budowa Sp. z o.o. – Müller"
@@ -52,20 +52,49 @@ def test_pdf_has_the_same_content_as_the_record(
     pdf = pdf_text(response.content)
     assert content["record_id"] in pdf
     assert record.content_hash in pdf
-    assert content["recorded_at"] in pdf
-    assert content["started_at"] in pdf
-    assert content["finished_at"] in pdf
-    assert content["started_by"]["id"] in pdf
+    assert time_text(content["recorded_at"], lang) in pdf
+    assert time_text(content["started_at"], lang) in pdf
+    assert time_text(content["finished_at"], lang) in pdf
+    # Who started the check: name and e-mail from the record, not the user ID.
+    assert content["started_by"]["name"] == "Anna Muster"
+    assert "Anna Muster (anna@example.com)" in pdf
+    assert content["started_by"]["id"] not in pdf
     assert COMPANY in pdf
     for result in content["results"]:
         assert result["source"] in pdf
         assert status_word(result["status"], lang) in pdf
-        assert result["retrieved_at"] in pdf
+        assert time_text(result["retrieved_at"], lang) in pdf
         assert one_line(result["explanation"]) in pdf
     assert one_line(content["overall"]["summary"]) in pdf
     assert one_line(content["overall"]["disclaimer"]) in pdf
     if lang == "de":
         assert one_line(DISCLAIMER_DE) in pdf
+
+
+def test_times_are_written_for_people() -> None:
+    stored = "2026-11-28T18:00:04.123456Z"
+
+    assert time_text(stored, "de") == "28.11.2026, 18:00 UTC"
+    assert time_text(stored, "en") == "28 Nov 2026, 18:00 UTC"
+    assert time_text("2026-03-05T07:09:00.000000Z", "de") == "05.03.2026, 07:09 UTC"
+    assert time_text("2026-03-05T07:09:00.000000Z", "en") == "5 Mar 2026, 07:09 UTC"
+    assert time_text(None, "en") is None
+
+
+def test_person_who_started_the_check() -> None:
+    both = {
+        "type": "user",
+        "id": "u-1",
+        "name": "Anna Muster",
+        "email": "anna@example.com",
+    }
+
+    assert person_text(both, "en") == "Anna Muster (anna@example.com)"
+    assert person_text({**both, "email": None}, "en") == "Anna Muster"
+    assert person_text({**both, "name": None}, "en") == "anna@example.com"
+    # A token without name and e-mail: the user ID is all there is.
+    assert person_text({**both, "name": None, "email": None}, "de") == "Benutzer u-1"
+    assert person_text({"type": "user", "id": "u-1"}, "en") == "User u-1"
 
 
 def test_headings_and_file_name_follow_the_language(client: TestClient) -> None:

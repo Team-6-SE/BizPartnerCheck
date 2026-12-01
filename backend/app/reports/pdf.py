@@ -2,9 +2,11 @@
 
 The PDF is made only from the stored evidence record (S6.1), so it always shows
 exactly what was saved. Texts from the record (explanations, summary) are printed as
-they are stored; only the headings and status words are translated.
+they are stored; only the headings and status words are translated, and times and the
+person who started the check are written for people.
 """
 
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal
 
@@ -112,6 +114,45 @@ def level_word(level: str, language: Language) -> str:
     return level
 
 
+MONTHS = [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+]
+
+
+def time_text(value: str | None, language: Language) -> str | None:
+    """'2026-11-28T18:00:04.000000Z' -> '28.11.2026, 18:00 UTC' / '28 Nov 2026, 18:00 UTC'.
+
+    The record stores times in UTC, so they are shown in UTC too (no time zone guess).
+    """
+    if not value:
+        return None
+    time = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if language == "de":
+        return f"{time:%d.%m.%Y, %H:%M} UTC"
+    return f"{time.day} {MONTHS[time.month - 1]} {time.year}, {time:%H:%M} UTC"
+
+
+def person_text(started_by: dict[str, Any], language: Language) -> str:
+    """'Anna Muster (anna@example.com)'; the user ID only if neither is known."""
+    name, email = started_by.get("name"), started_by.get("email")
+    if name and email:
+        return f"{name} ({email})"
+    if name or email:
+        return name or email
+    return f"{TEXTS[language]['user']} {started_by.get('id')}"
+
+
 class Report(FPDF):
     def __init__(self, language: Language) -> None:
         super().__init__(format="A4")
@@ -154,10 +195,10 @@ def render_report(
     pdf.heading("record")
     pdf.row("record_id", content["record_id"])
     pdf.row("run_id", content["run_id"])
-    pdf.row("recorded_at", content["recorded_at"])
-    pdf.row("started_at", content["started_at"])
-    pdf.row("finished_at", content["finished_at"])
-    pdf.row("started_by", f"{texts['user']} {content['started_by']['id']}")
+    pdf.row("recorded_at", time_text(content["recorded_at"], language))
+    pdf.row("started_at", time_text(content["started_at"], language))
+    pdf.row("finished_at", time_text(content["finished_at"], language))
+    pdf.row("started_by", person_text(content["started_by"], language))
     pdf.row("run_status", status_word(content["status"], language))
 
     inputs = content["inputs"]
@@ -177,9 +218,9 @@ def render_report(
         pdf.set_font("DejaVu", "B", 10)
         pdf.cell(0, 6, result["source"], new_x="LMARGIN", new_y="NEXT")
         pdf.row("status", status_word(result["status"], language))
-        pdf.row("retrieved_at", result["retrieved_at"])
+        pdf.row("retrieved_at", time_text(result["retrieved_at"], language))
         if result["list_version"]:
-            pdf.row("list_version", result["list_version"])
+            pdf.row("list_version", time_text(result["list_version"], language))
         pdf.row("explanation", result["explanation"])
         pdf.ln(1)
 
