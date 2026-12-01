@@ -24,6 +24,7 @@ from app.organization.router import router as organization_router
 from app.platform.router import router as platform_admin_router
 from app.partners.router import router as partners_router
 from app.registration.router import router as registration_router
+from app.reports.router import router as reports_router
 from app.security.background import security_event_sync
 from app.security.router import router as security_router
 from app.users.router import router as users_router
@@ -137,6 +138,7 @@ api.include_router(security_router)
 api.include_router(bmf_admin_router)
 api.include_router(runs_router, dependencies=[Depends(require_business_role)])
 api.include_router(history_router, dependencies=[Depends(require_business_role)])
+api.include_router(reports_router, dependencies=[Depends(require_business_role)])
 api.include_router(users_router)
 api.include_router(platform_admin_router)
 

@@ -1,4 +1,4 @@
-import { request } from './client'
+import { request, requestFile } from './client'
 import type { CheckResult, CheckStatus } from './partners'
 
 /** running -> complete (every source answered) or incomplete (a source failed or was too late). */
@@ -61,6 +61,14 @@ export function startCheckRun(partnerId: string): Promise<CheckRun> {
 
 export function getCheckRun(runId: string): Promise<CheckRun> {
   return request<CheckRun>(`/runs/${encodeURIComponent(runId)}`)
+}
+
+/** Languages of the PDF proof report (S6.3). */
+export type ReportLanguage = 'de' | 'en'
+
+/** The PDF proof report of a finished run, made from its stored evidence record (S6.1). */
+export function downloadCheckReport(runId: string, language: ReportLanguage): Promise<{ blob: Blob; filename: string }> {
+  return requestFile(`/runs/${encodeURIComponent(runId)}/report.pdf?lang=${language}`, 30_000)
 }
 
 /** Sources of the run that have no result yet. */

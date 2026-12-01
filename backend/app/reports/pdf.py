@@ -1,0 +1,248 @@
+"""PDF proof report of a check run, in German or English (S6.3).
+
+The PDF is made only from the stored evidence record (S6.1), so it always shows
+exactly what was saved. Texts from the record (explanations, summary) are printed as
+they are stored; only the headings and status words are translated, and times and the
+person who started the check are written for people.
+"""
+
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Literal
+
+from fpdf import FPDF
+
+from app.checks.overall import DISCLAIMER
+
+Language = Literal["de", "en"]
+
+# DejaVu Sans can print umlauts and names from every EU country (licence in fonts/).
+FONTS = Path(__file__).parent / "fonts"
+
+TEXTS = {
+    "en": {
+        "title": "Check report",
+        "subtitle": "Proof of a BizPartnerCheck check run. All times in UTC.",
+        "record": "Record",
+        "record_id": "Record ID",
+        "run_id": "Check run ID",
+        "recorded_at": "Recorded at",
+        "started_at": "Started at",
+        "finished_at": "Finished at",
+        "started_by": "Started by",
+        "run_status": "Run status",
+        "partner": "Partner",
+        "company_name": "Company name",
+        "vat_number": "VAT number",
+        "register_number": "Company register no.",
+        "requester": "Our VAT number",
+        "overall": "Overall result",
+        "level": "Level",
+        "summary": "Explanation",
+        "results": "Results",
+        "status": "Status",
+        "retrieved_at": "Retrieved at",
+        "list_version": "List as of",
+        "explanation": "Explanation",
+        "integrity": "Integrity",
+        "hash": "SHA-256 hash of the record",
+        "hash_note": "Check it with GET /api/v1/runs/{run_id}/evidence/verify.",
+        "disclaimer": "Disclaimer",
+        "user": "User",
+        "page": "Page",
+    },
+    "de": {
+        "title": "Prüfbericht",
+        "subtitle": "Nachweis eines BizPartnerCheck-Prüflaufs. Alle Zeiten in UTC.",
+        "record": "Datensatz",
+        "record_id": "Nachweis-ID",
+        "run_id": "Prüflauf-ID",
+        "recorded_at": "Gespeichert am",
+        "started_at": "Gestartet am",
+        "finished_at": "Beendet am",
+        "started_by": "Gestartet von",
+        "run_status": "Status des Prüflaufs",
+        "partner": "Partner",
+        "company_name": "Firmenname",
+        "vat_number": "UID-Nummer",
+        "register_number": "Firmenbuchnummer",
+        "requester": "Eigene UID-Nummer",
+        "overall": "Gesamtergebnis",
+        "level": "Ampel",
+        "summary": "Begründung (Englisch)",
+        "results": "Ergebnisse",
+        "status": "Status",
+        "retrieved_at": "Abgefragt am",
+        "list_version": "Listenstand",
+        "explanation": "Erläuterung (Englisch)",
+        "integrity": "Integrität",
+        "hash": "SHA-256-Hash des Datensatzes",
+        "hash_note": "Prüfen mit GET /api/v1/runs/{run_id}/evidence/verify.",
+        "disclaimer": "Haftungsausschluss",
+        "user": "Benutzer",
+        "page": "Seite",
+    },
+}
+
+STATUS_DE = {
+    "FINDING": "Befund",
+    "REVIEW": "Bitte prüfen",
+    "NOT_APPLICABLE": "Nicht anwendbar",
+    "ERROR": "Fehler",
+    "complete": "vollständig",
+    "incomplete": "unvollständig",
+}
+LEVEL_DE = {"GREEN": "Grün", "YELLOW": "Gelb", "RED": "Rot"}
+
+DISCLAIMER_DE = (
+    "Dieses Ergebnis dient nur der Information. Es zeigt, was die offiziellen Quellen zum "
+    "Zeitpunkt der Prüfung gemeldet haben. Die Entscheidung, ob Sie mit diesem Partner "
+    "zusammenarbeiten, liegt bei Ihnen."
+)
+
+
+def status_word(status: str, language: Language) -> str:
+    """German: 'Befund (FINDING)', so the stored code is still there. English: as stored."""
+    if language == "de" and status in STATUS_DE:
+        return f"{STATUS_DE[status]} ({status})"
+    return status
+
+
+def level_word(level: str, language: Language) -> str:
+    if language == "de" and level in LEVEL_DE:
+        return f"{LEVEL_DE[level]} ({level})"
+    return level
+
+
+MONTHS = [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+]
+
+
+def time_text(value: str | None, language: Language) -> str | None:
+    """'2026-11-28T18:00:04.000000Z' -> '28.11.2026, 18:00 UTC' / '28 Nov 2026, 18:00 UTC'.
+
+    The record stores times in UTC, so they are shown in UTC too (no time zone guess).
+    """
+    if not value:
+        return None
+    time = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if language == "de":
+        return f"{time:%d.%m.%Y, %H:%M} UTC"
+    return f"{time.day} {MONTHS[time.month - 1]} {time.year}, {time:%H:%M} UTC"
+
+
+def person_text(started_by: dict[str, Any], language: Language) -> str:
+    """'Anna Muster (anna@example.com)'; the user ID only if neither is known."""
+    name, email = started_by.get("name"), started_by.get("email")
+    if name and email:
+        return f"{name} ({email})"
+    if name or email:
+        return name or email
+    return f"{TEXTS[language]['user']} {started_by.get('id')}"
+
+
+class Report(FPDF):
+    def __init__(self, language: Language) -> None:
+        super().__init__(format="A4")
+        self.texts = TEXTS[language]
+        self.add_font("DejaVu", "", str(FONTS / "DejaVuSans.ttf"))
+        self.add_font("DejaVu", "B", str(FONTS / "DejaVuSans-Bold.ttf"))
+        self.set_margins(18, 18, 18)
+
+    def footer(self) -> None:
+        self.set_y(-12)
+        self.set_font("DejaVu", "", 7)
+        self.cell(0, 4, f"{self.texts['page']} {self.page_no()}/{{nb}}", align="C")
+
+    def heading(self, key: str) -> None:
+        self.ln(3)
+        self.set_font("DejaVu", "B", 11)
+        self.cell(0, 7, self.texts[key], new_x="LMARGIN", new_y="NEXT")
+
+    def row(self, key: str, value: Any) -> None:
+        self.set_font("DejaVu", "B", 9)
+        self.cell(46, 5, self.texts[key])
+        self.set_font("DejaVu", "", 9)
+        text = "—" if value is None or value == "" else str(value)
+        self.multi_cell(0, 5, text, new_x="LMARGIN", new_y="NEXT")
+
+
+def render_report(
+    content: dict[str, Any], content_hash: str, language: Language
+) -> bytes:
+    """The PDF of one evidence record (its content and the stored hash)."""
+    pdf = Report(language)
+    texts = pdf.texts
+    pdf.add_page()
+
+    pdf.set_font("DejaVu", "B", 18)
+    pdf.cell(0, 10, texts["title"], new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("DejaVu", "", 9)
+    pdf.cell(0, 5, texts["subtitle"], new_x="LMARGIN", new_y="NEXT")
+
+    pdf.heading("record")
+    pdf.row("record_id", content["record_id"])
+    pdf.row("run_id", content["run_id"])
+    pdf.row("recorded_at", time_text(content["recorded_at"], language))
+    pdf.row("started_at", time_text(content["started_at"], language))
+    pdf.row("finished_at", time_text(content["finished_at"], language))
+    pdf.row("started_by", person_text(content["started_by"], language))
+    pdf.row("run_status", status_word(content["status"], language))
+
+    inputs = content["inputs"]
+    pdf.heading("partner")
+    pdf.row("company_name", inputs["company_name"])
+    pdf.row("vat_number", inputs["vat_number"])
+    pdf.row("register_number", inputs["company_register_number"])
+    pdf.row("requester", inputs["requester_vat_number"])
+
+    overall = content["overall"]
+    pdf.heading("overall")
+    pdf.row("level", level_word(overall["level"], language))
+    pdf.row("summary", overall["summary"])
+
+    pdf.heading("results")
+    for result in content["results"]:
+        pdf.set_font("DejaVu", "B", 10)
+        pdf.cell(0, 6, result["source"], new_x="LMARGIN", new_y="NEXT")
+        pdf.row("status", status_word(result["status"], language))
+        pdf.row("retrieved_at", time_text(result["retrieved_at"], language))
+        if result["list_version"]:
+            pdf.row("list_version", time_text(result["list_version"], language))
+        pdf.row("explanation", result["explanation"])
+        pdf.ln(1)
+
+    pdf.heading("integrity")
+    pdf.set_font("DejaVu", "", 8.5)
+    pdf.cell(0, 5, texts["hash"], new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 5, content_hash, new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(
+        0,
+        5,
+        texts["hash_note"].format(run_id=content["run_id"]),
+        new_x="LMARGIN",
+        new_y="NEXT",
+    )
+
+    pdf.heading("disclaimer")
+    pdf.set_font("DejaVu", "", 9)
+    disclaimer = overall["disclaimer"]
+    if language == "de" and disclaimer == DISCLAIMER:
+        # German translation first, then the stored English text.
+        pdf.multi_cell(0, 4.6, DISCLAIMER_DE, new_x="LMARGIN", new_y="NEXT")
+        pdf.ln(1)
+    pdf.multi_cell(0, 4.6, disclaimer, new_x="LMARGIN", new_y="NEXT")
+
+    return bytes(pdf.output())
