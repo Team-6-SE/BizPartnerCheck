@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { HistoryIcon, LockIcon, SearchCheckIcon } from 'lucide-react'
+import { Link, useNavigate, useParams } from 'react-router'
 
-import { getCheckRun, waitForCheckRun, type CheckRun } from '@/api/check-runs'
+import { getCheckRun, startCheckRun, waitForCheckRun, type CheckRun } from '@/api/check-runs'
 import { ApiError, getPartner, type Partner } from '@/api/partners'
+import { canStartChecks, useRoles } from '@/auth/roles'
 import { Disclaimer, NotCheckedSource, OverallBanner, SourceExplanation } from '@/components/overall-result'
 import { DISCLAIMER } from '@/lib/overall-result'
 import { PageHeader } from '@/components/page-header'
@@ -13,12 +15,36 @@ import { Spinner } from '@/components/ui/spinner'
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
-/** S5.2: overall result of one check run, with an explained result per source. */
+/**
+ * S5.2 / S6.2: overall result of one check run, with an explained result per source.
+ * Also the detail view of the history: it shows the stored run, read-only.
+ */
 export function CheckResultPage() {
   const { checkId } = useParams<{ checkId: string }>()
+  const navigate = useNavigate()
+  const mayCheck = canStartChecks(useRoles())
   const [run, setRun] = useState<CheckRun | null>(null)
   const [partner, setPartner] = useState<Partner | null>(null)
   const [error, setError] = useState('')
+  const [starting, setStarting] = useState(false)
+  const [startError, setStartError] = useState('')
+
+  async function checkAgain(partnerId: string) {
+    if (starting) return
+    setStarting(true)
+    setStartError('')
+    try {
+      // A new run: this one stays as it is in the history.
+      const next = await startCheckRun(partnerId)
+      navigate(`/checks/${next.id}`, { viewTransition: true })
+    } catch (err) {
+      setStartError(
+        `The check could not start: ${err instanceof ApiError ? err.message : 'Something went wrong. Please try again.'}`,
+      )
+    } finally {
+      setStarting(false)
+    }
+  }
 
   useEffect(() => {
     if (!checkId) return
@@ -60,9 +86,25 @@ export function CheckResultPage() {
         }
         actions={
           run && (
-            <Button variant="outline" nativeButton={false} render={<Link to={`/partners/${run.partner_id}`} viewTransition />}>
-              Back to partner
-            </Button>
+            <>
+              <Button
+                variant="outline"
+                nativeButton={false}
+                render={<Link to={`/checks?partner_id=${run.partner_id}`} viewTransition />}
+              >
+                <HistoryIcon data-icon="inline-start" />
+                Partner history
+              </Button>
+              <Button variant="outline" nativeButton={false} render={<Link to={`/partners/${run.partner_id}`} viewTransition />}>
+                Back to partner
+              </Button>
+              {mayCheck && run.status !== 'running' && partner && !partner.is_archived && (
+                <Button disabled={starting} onClick={() => checkAgain(run.partner_id)}>
+                  {starting ? <Spinner data-icon="inline-start" /> : <SearchCheckIcon data-icon="inline-start" />}
+                  {starting ? 'Starting…' : 'Check again'}
+                </Button>
+              )}
+            </>
           )
         }
       />
@@ -82,6 +124,20 @@ export function CheckResultPage() {
         </div>
       ) : (
         <>
+          {startError && (
+            <p role="alert" className="text-sm text-destructive">
+              {startError}
+            </p>
+          )}
+          {run.status !== 'running' && (
+            <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+              <LockIcon className="size-4" aria-hidden="true" />
+              Stored result, it cannot be changed.
+              {run.finished_at && <> Finished {dateFormat.format(new Date(run.finished_at))}.</>}
+              {run.started_by_name && <> Checked by {run.started_by_name}.</>}
+              {run.status === 'incomplete' && <> Not every source answered.</>}
+            </p>
+          )}
           {run.overall ? (
             <OverallBanner overall={run.overall} />
           ) : (

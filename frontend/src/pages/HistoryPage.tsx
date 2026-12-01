@@ -1,21 +1,175 @@
-import { useId } from 'react'
-import { HistoryIcon } from 'lucide-react'
+import { useEffect, useId, useState } from 'react'
+import { HistoryIcon, XIcon } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router'
 
-import { ComingSoon } from '@/components/coming-soon'
+import type { OverallLevel } from '@/api/check-runs'
+import { ApiError } from '@/api/client'
+import { listHistory, listHistoryUsers, type HistoryItem, type HistoryUser } from '@/api/history'
+import { getPartner } from '@/api/partners'
+import { OverallBadge } from '@/components/overall-result'
 import { PageHeader } from '@/components/page-header'
+import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Spinner } from '@/components/ui/spinner'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { LEVEL_SHORT } from '@/lib/overall-result'
 
+const SEARCH_DELAY_MS = 300
+const PAGE_SIZE = 20
+// The backend finishes every run within 30 s.
+const RUNNING_RELOAD_MS = 3000
+const LEVELS: OverallLevel[] = ['GREEN', 'YELLOW', 'RED']
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
+type LoadState = { status: 'loading' } | { status: 'ready' } | { status: 'error'; message: string }
+
+/**
+ * S6.2: every check run of the organisation, newest first, with filters.
+ * The filters live in the address (e.g. /checks?partner_id=…), so a filtered list can be
+ * bookmarked, and the partner page links to the partner's own history.
+ */
 export function HistoryPage() {
   const id = useId()
+  const [params, setParams] = useSearchParams()
+  const partnerId = params.get('partner_id') ?? ''
+  const partner = params.get('partner') ?? ''
+  const identifier = params.get('identifier') ?? ''
+  const from = params.get('from') ?? ''
+  const to = params.get('to') ?? ''
+  const overall = params.get('overall') ?? ''
+  const startedBy = params.get('user') ?? ''
+  const page = Math.max(1, Number(params.get('page')) || 1)
+
+  // Typing changes the address only after a short pause (one request, not one per key).
+  const [partnerInput, setPartnerInput] = useState(partner)
+  const [identifierInput, setIdentifierInput] = useState(identifier)
+  const [items, setItems] = useState<HistoryItem[]>([])
+  const [total, setTotal] = useState(0)
+  const [totalPages, setTotalPages] = useState(0)
+  const [loadState, setLoadState] = useState<LoadState>({ status: 'loading' })
+  const [reloadKey, setReloadKey] = useState(0)
+  const [users, setUsers] = useState<HistoryUser[]>([])
+  const [partnerName, setPartnerName] = useState('')
+
+  function update(changes: Record<string, string>, resetPage = true) {
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        for (const [name, value] of Object.entries(changes)) {
+          if (value) next.set(name, value)
+          else next.delete(name)
+        }
+        if (resetPage && !('page' in changes)) next.delete('page')
+        return next
+      },
+      { replace: true },
+    )
+  }
+
+  useEffect(() => {
+    if (partnerInput === partner && identifierInput === identifier) return
+    const timer = window.setTimeout(
+      () => update({ partner: partnerInput.trim(), identifier: identifierInput.trim() }),
+      SEARCH_DELAY_MS,
+    )
+    return () => window.clearTimeout(timer)
+    // update only changes the address; it does not need to restart the timer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [partnerInput, identifierInput, partner, identifier])
+
+  const rangeInvalid = Boolean(from && to && from > to)
+
+  useEffect(() => {
+    // The inline message explains it; the backend would only refuse the same range again.
+    if (rangeInvalid) return
+    const controller = new AbortController()
+    setLoadState({ status: 'loading' })
+    listHistory(
+      {
+        partnerId,
+        partner,
+        identifier,
+        from,
+        to,
+        overall: LEVELS.includes(overall as OverallLevel) ? [overall as OverallLevel] : [],
+        startedBy,
+        page,
+        pageSize: PAGE_SIZE,
+      },
+      controller.signal,
+    )
+      .then((result) => {
+        if (controller.signal.aborted) return
+        if (result.total_pages > 0 && page > result.total_pages) {
+          update({ page: String(result.total_pages) }, false)
+          return
+        }
+        setItems(result.items)
+        setTotal(result.total)
+        setTotalPages(result.total_pages)
+        setLoadState({ status: 'ready' })
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return
+        setLoadState({
+          status: 'error',
+          message: error instanceof ApiError ? error.message : 'Could not load the history. Please try again.',
+        })
+      })
+    return () => controller.abort()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [partnerId, partner, identifier, from, to, overall, startedBy, page, reloadKey, rangeInvalid])
+
+  // A run on this page is still running: load the page again until it has its result.
+  const hasRunning = loadState.status === 'ready' && items.some((item) => item.status === 'running')
+  useEffect(() => {
+    if (!hasRunning) return
+    const timer = window.setTimeout(() => setReloadKey((key) => key + 1), RUNNING_RELOAD_MS)
+    return () => window.clearTimeout(timer)
+  }, [hasRunning, items])
+
+  useEffect(() => {
+    listHistoryUsers()
+      .then(setUsers)
+      .catch(() => setUsers([])) // The list still works; only the user filter is empty.
+  }, [])
+
+  useEffect(() => {
+    if (!partnerId) {
+      setPartnerName('')
+      return
+    }
+    let cancelled = false
+    getPartner(partnerId)
+      .then((found) => {
+        if (!cancelled) setPartnerName(found.company_name || found.vat_number || `FN ${found.company_register_number ?? ''}`)
+      })
+      .catch(() => !cancelled && setPartnerName('this partner'))
+    return () => {
+      cancelled = true
+    }
+  }, [partnerId])
+
+  const filtered = Boolean(partnerId || partner || identifier || from || to || overall || startedBy)
+
+  function clearFilters() {
+    setPartnerInput('')
+    setIdentifierInput('')
+    setParams(new URLSearchParams(), { replace: true })
+  }
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="History"
         description="All check runs of your organization, newest first. Stored runs cannot be changed."
-        comingSoon
       />
 
       <Card>
@@ -25,27 +179,243 @@ export function HistoryPage() {
           </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Field data-disabled>
-              <FieldLabel htmlFor={`${id}-partner`}>Partner</FieldLabel>
-              <Input id={`${id}-partner`} placeholder="Name or VAT number…" disabled />
-            </Field>
-            <Field data-disabled>
+          {partnerId && (
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span>
+                History of <span className="font-medium">{partnerName || '…'}</span>
+              </span>
+              <Button variant="ghost" size="sm" onClick={() => update({ partner_id: '' })}>
+                <XIcon data-icon="inline-start" />
+                Show all partners
+              </Button>
+            </div>
+          )}
+
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+            {!partnerId && (
+              <Field>
+                <FieldLabel htmlFor={`${id}-partner`}>Partner</FieldLabel>
+                <Input
+                  id={`${id}-partner`}
+                  type="search"
+                  placeholder="Company name…"
+                  value={partnerInput}
+                  onChange={(event) => setPartnerInput(event.target.value)}
+                />
+              </Field>
+            )}
+            {!partnerId && (
+              <Field>
+                <FieldLabel htmlFor={`${id}-identifier`}>Identifier</FieldLabel>
+                <Input
+                  id={`${id}-identifier`}
+                  type="search"
+                  placeholder="VAT or FN number…"
+                  value={identifierInput}
+                  onChange={(event) => setIdentifierInput(event.target.value)}
+                />
+              </Field>
+            )}
+            <Field>
               <FieldLabel htmlFor={`${id}-from`}>From</FieldLabel>
-              <Input id={`${id}-from`} type="date" disabled />
+              <Input
+                id={`${id}-from`}
+                type="date"
+                value={from}
+                max={to || undefined}
+                aria-invalid={rangeInvalid || undefined}
+                onChange={(event) => update({ from: event.target.value })}
+              />
             </Field>
-            <Field data-disabled>
-              <FieldLabel htmlFor={`${id}-reference`}>Reference</FieldLabel>
-              <Input id={`${id}-reference`} placeholder="Contract number…" disabled />
+            <Field>
+              <FieldLabel htmlFor={`${id}-to`}>To</FieldLabel>
+              <Input
+                id={`${id}-to`}
+                type="date"
+                value={to}
+                min={from || undefined}
+                aria-invalid={rangeInvalid || undefined}
+                onChange={(event) => update({ to: event.target.value })}
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor={`${id}-overall`}>Overall result</FieldLabel>
+              <NativeSelect
+                id={`${id}-overall`}
+                className="w-full"
+                value={overall}
+                onChange={(event) => update({ overall: event.target.value })}
+              >
+                <NativeSelectOption value="">All results</NativeSelectOption>
+                {LEVELS.map((level) => (
+                  <NativeSelectOption key={level} value={level}>
+                    {LEVEL_SHORT[level]}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor={`${id}-user`}>Checked by</FieldLabel>
+              <NativeSelect
+                id={`${id}-user`}
+                className="w-full"
+                value={startedBy}
+                onChange={(event) => update({ user: event.target.value })}
+              >
+                <NativeSelectOption value="">Everyone</NativeSelectOption>
+                {users.map((user) => (
+                  <NativeSelectOption key={user.id} value={user.id}>
+                    {user.name ?? 'Unknown user'}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
             </Field>
           </div>
-          <ComingSoon
-            icon={HistoryIcon}
-            title="No Check Runs Yet"
-            description="Every check will be stored here with its evidence and can be downloaded as a PDF report."
-          />
+
+          {rangeInvalid && (
+            <p role="alert" className="text-sm text-destructive">
+              The start of the date range must not be after its end.
+            </p>
+          )}
+
+          {filtered && (
+            <div>
+              <Button variant="outline" size="sm" onClick={clearFilters}>
+                Clear filters
+              </Button>
+            </div>
+          )}
+
+          {!rangeInvalid && loadState.status === 'error' && (
+            <Alert variant="destructive">
+              <AlertTitle>Could Not Load the History</AlertTitle>
+              <AlertDescription>{loadState.message}</AlertDescription>
+              <AlertAction>
+                <Button variant="outline" size="sm" onClick={() => setReloadKey((key) => key + 1)}>
+                  Try Again
+                </Button>
+              </AlertAction>
+            </Alert>
+          )}
+
+          {!rangeInvalid && loadState.status === 'loading' && items.length === 0 && (
+            <div className="flex flex-col gap-2" role="status" aria-label="Loading the history…">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+          )}
+
+          {!rangeInvalid && loadState.status === 'ready' && items.length === 0 && (
+            <Empty className="border">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <HistoryIcon />
+                </EmptyMedia>
+                <EmptyTitle>{filtered ? 'No Matching Check Runs' : 'No Check Runs Yet'}</EmptyTitle>
+                <EmptyDescription>
+                  {filtered
+                    ? 'Try other filters, or clear them.'
+                    : 'Every check is stored here with its results. Start one from the partner list.'}
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          )}
+
+          {!rangeInvalid && items.length > 0 && loadState.status !== 'error' && (
+            <>
+              <Table aria-busy={loadState.status === 'loading'}>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Checked</TableHead>
+                    <TableHead>Partner</TableHead>
+                    <TableHead>Overall result</TableHead>
+                    <TableHead className="max-md:hidden">Checked by</TableHead>
+                    <TableHead className="text-right">
+                      <span className="sr-only">Open</span>
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {items.map((item) => (
+                    <HistoryRow key={item.id} item={item} />
+                  ))}
+                </TableBody>
+              </Table>
+
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="flex items-center gap-2 text-sm text-muted-foreground" aria-live="polite">
+                  {loadState.status === 'loading' && <Spinner />}
+                  {totalPages > 1 ? `Page ${page} of ${totalPages} (${total} check runs)` : `${total} check runs`}
+                </p>
+                {totalPages > 1 && (
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={page <= 1}
+                      onClick={() => update({ page: page - 1 > 1 ? String(page - 1) : '' }, false)}
+                    >
+                      Previous
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={page >= totalPages}
+                      onClick={() => update({ page: String(page + 1) }, false)}
+                    >
+                      Next
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
         </CardContent>
       </Card>
     </div>
+  )
+}
+
+function HistoryRow({ item }: { item: HistoryItem }) {
+  const identifiers = [item.vat_number, item.company_register_number && `FN ${item.company_register_number}`].filter(
+    Boolean,
+  )
+  return (
+    <TableRow>
+      <TableCell className="align-top whitespace-normal">
+        <time dateTime={item.started_at}>{dateFormat.format(new Date(item.started_at))}</time>
+      </TableCell>
+      <TableCell className="min-w-40 align-top whitespace-normal">
+        <Link to={`/partners/${item.partner_id}`} viewTransition className="font-medium hover:underline">
+          {item.company_name || identifiers[0] || 'Partner'}
+        </Link>
+        {identifiers.length > 0 && <p className="font-mono text-xs text-muted-foreground">{identifiers.join(' · ')}</p>}
+        {item.partner_archived && (
+          <Badge variant="secondary" className="mt-1">
+            Archived
+          </Badge>
+        )}
+      </TableCell>
+      <TableCell className="align-top">
+        {item.overall_level && item.overall_summary ? (
+          <div className="flex flex-col items-start gap-1">
+            <OverallBadge overall={{ level: item.overall_level, summary: item.overall_summary }} runId={item.id} />
+            {item.status === 'incomplete' && <span className="text-xs text-muted-foreground">Incomplete</span>}
+          </div>
+        ) : (
+          <span className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Spinner />
+            Running…
+          </span>
+        )}
+      </TableCell>
+      <TableCell className="align-top max-md:hidden">{item.started_by_name ?? 'Unknown user'}</TableCell>
+      <TableCell className="text-right align-top">
+        <Button variant="outline" size="sm" nativeButton={false} render={<Link to={`/checks/${item.id}`} viewTransition />}>
+          Open
+        </Button>
+      </TableCell>
+    </TableRow>
   )
 }
