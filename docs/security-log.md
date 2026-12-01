@@ -21,7 +21,7 @@ always for users with the realm role `org-admin`, for everyone else only if they
 | Source | Events | How they get in |
 |---|---|---|
 | Keycloak | sign-in, failed sign-in, sign-out, account locked, password changed / reset requested, authenticator set up / removed, users created / changed / deleted, roles given / taken | The API copies Keycloak's events with a read-only service account (when the log page is opened, and every 5 minutes) |
-| The app | API token created / revoked (S5.x), data exported | `record_event()` in the same transaction as the action |
+| The app | API token created / revoked (S5.x), data exported, platform organization suspended / reactivated / deleted (SCRUM-50) | `record_event()` in the same transaction as the action |
 
 ```mermaid
 sequenceDiagram
@@ -108,6 +108,10 @@ API checks every request itself.
 Every entry has: time (`occurred_at`), event type, actor (who did it: Keycloak user ID and e-mail), subject
 (whom it concerns, e.g. the user who got a role), IP address, source (`keycloak` / `app`) and details (JSON, with
 the sentence shown on the page in `summary`).
+
+Platform organization lifecycle events have no `organization_id` foreign key: their `details` retain the
+organization ID and name, so the audit survives organization deletion. These platform-wide entries are not
+included in customer organization security logs.
 
 Changes made by Keycloak's own console admin (realm `master`) have no actor in our realm; they say
 "by a Keycloak administrator".

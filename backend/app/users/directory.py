@@ -5,6 +5,7 @@ returned user is rechecked against the organisation from the verified JWT.
 """
 
 import uuid
+from collections import Counter
 from collections.abc import Iterator
 from typing import Annotated, Any
 
@@ -89,16 +90,50 @@ class KeycloakDirectory:
             "The user directory is too large to manage safely.",
         )
 
+    def user_counts_by_organization(
+        self, organization_ids: set[uuid.UUID]
+    ) -> dict[uuid.UUID, int]:
+        counts = Counter({organization_id: 0 for organization_id in organization_ids})
+        if not organization_ids:
+            return dict(counts)
+        for page in range(MAX_PAGES):
+            users = self._request(
+                "GET",
+                "/users",
+                params={"first": page * PAGE_SIZE, "max": PAGE_SIZE},
+            ).json()
+            if not isinstance(users, list):
+                raise api_error(
+                    503,
+                    "user_directory_unavailable",
+                    "Invalid user directory response.",
+                )
+            for user in users:
+                organization_id = self._organization_id(user)
+                if organization_id in counts:
+                    counts[organization_id] += 1
+            if len(users) < PAGE_SIZE:
+                return dict(counts)
+        raise api_error(
+            503,
+            "user_directory_too_large",
+            "The user directory is too large to manage safely.",
+        )
+
     @staticmethod
     def _belongs(user: dict[str, Any], organization_id: uuid.UUID) -> bool:
+        return KeycloakDirectory._organization_id(user) == organization_id
+
+    @staticmethod
+    def _organization_id(user: dict[str, Any]) -> uuid.UUID | None:
         attrs = user.get("attributes") or {}
         ids = attrs.get("organization_id") if isinstance(attrs, dict) else None
         if not isinstance(ids, list) or len(ids) != 1:
-            return False
+            return None
         try:
-            return uuid.UUID(ids[0]) == organization_id
+            return uuid.UUID(ids[0])
         except (ValueError, TypeError, AttributeError):
-            return False
+            return None
 
     def get_user(
         self, user_id: uuid.UUID, organization_id: uuid.UUID
