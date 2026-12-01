@@ -139,6 +139,9 @@ lost: admin console → Users → `admin@bizpartnercheck.local` → Credentials 
 - Look of the app: light/dark theme, page transitions: [docs/look-and-feel.md](docs/look-and-feel.md)
 - Video guides on the dashboard and how to record them again: [docs/video-guides.md](docs/video-guides.md)
 - Test server (staging): settings, first start, backups and restore: [docs/deployment.md](docs/deployment.md)
+- Installing and running BizPartnerCheck on a customer's own server: [docs/installation-guide.md](docs/installation-guide.md)
+- User guide for customers: [English](docs/user-guide/en.md) · [Deutsch](docs/user-guide/de.md)
+- Release notes, versioning and how to tag a release: [CHANGELOG.md](CHANGELOG.md)
 
 ### End-to-end tests (browser)
 **Requirements:** database, Keycloak, backend and frontend are running (see above).
