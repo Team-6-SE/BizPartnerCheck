@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { listPlatformOrganizations, changePlatformOrganizationStatus, deletePlatformOrganization, type PlatformOrganization } from '@/api/organizations'
 import { useRoles } from '@/auth/roles'
 import { PageHeader } from '@/components/page-header'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 
@@ -18,7 +19,6 @@ export function OrganizationsPage() {
   const [message, setMessage] = useState('')
 
   const load = useCallback(async () => {
-    setError('')
     try {
       setOrganizations(await listPlatformOrganizations())
     } catch (reason) {
@@ -29,9 +29,22 @@ export function OrganizationsPage() {
   }, [])
 
   useEffect(() => {
-    if (allowed) void load()
-    else setLoading(false)
-  }, [allowed, load])
+    if (!allowed) return
+    let active = true
+    listPlatformOrganizations()
+      .then((items) => {
+        if (active) setOrganizations(items)
+      })
+      .catch((reason: unknown) => {
+        if (active) setError(errorMessage(reason))
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [allowed])
 
   async function remove(org: PlatformOrganization) {
     if (org.status !== 'suspended' || org.user_count !== 0) return
@@ -72,11 +85,11 @@ export function OrganizationsPage() {
       <PageHeader
         title="Organizations"
         description="Manage customer subscriptions. Only platform administrators can access this page."
-        actions={allowed ? <Button variant="outline" disabled={busy !== null} onClick={() => void load()}>Refresh</Button> : undefined}
+        actions={allowed ? <Button variant="outline" disabled={busy !== null} onClick={() => { setError(''); void load() }}>Refresh</Button> : undefined}
       />
       {!allowed ? <Card><CardContent className="py-6">Only platform administrators can manage organizations.</CardContent></Card> : <>
-        {error && <div role="alert" className="rounded border border-red-300 p-3 text-sm text-red-700">{error}</div>}
-        {message && <div role="status" className="rounded border p-3 text-sm">{message}</div>}
+        {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+        {message && <Alert role="status"><AlertDescription>{message}</AlertDescription></Alert>}
         <Card>
           <CardHeader>
             <CardTitle>All Organizations</CardTitle>

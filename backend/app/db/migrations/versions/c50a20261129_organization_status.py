@@ -1,13 +1,13 @@
 """Add organisation subscription status (SCRUM-50).
 
 Revision ID: c50a20261129
-Revises: f90a185a4670
+Revises: b7d2e9c4a1f0
 """
 from alembic import op
 import sqlalchemy as sa
 
 revision = "c50a20261129"
-down_revision = "f90a185a4670"
+down_revision = "b7d2e9c4a1f0"
 branch_labels = None
 depends_on = None
 

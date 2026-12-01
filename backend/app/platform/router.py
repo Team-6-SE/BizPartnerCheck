@@ -14,9 +14,17 @@ from sqlalchemy import delete, func, select, text
 from sqlalchemy.orm import Session
 
 from app.auth import PlatformAdmin
-from app.db.models import CheckResult, CheckRun, Organization, Partner, SecurityEvent
+from app.db.models import (
+    CheckResult,
+    CheckRun,
+    EvidenceRecord,
+    Organization,
+    Partner,
+    SecurityEvent,
+)
 from app.db.session import get_db
 from app.errors import api_error
+from app.security.events import EventType, record_event
 from app.users.directory import KeycloakDirectory, get_directory
 
 router = APIRouter(prefix="/admin/organizations", tags=["platform administration"])
@@ -44,16 +52,14 @@ def _get_organization(db: Session, organization_id: uuid.UUID) -> Organization:
     return organization
 
 
-def _summary(
-    db: Session, directory: KeycloakDirectory, org: Organization
-) -> OrganizationSummary:
+def _summary(db: Session, org: Organization, user_count: int) -> OrganizationSummary:
     # Keycloak is the source of truth for users, Postgres for checks.
     return OrganizationSummary(
         id=org.id,
         name=org.name,
         created_at=org.created_at,
         status=org.status,
-        user_count=len(directory.list_users(org.id)),
+        user_count=user_count,
         check_count=db.scalar(
             select(func.count(CheckRun.id)).where(CheckRun.organization_id == org.id)
         )
@@ -68,7 +74,8 @@ def list_organizations(
     orgs = db.scalars(
         select(Organization).order_by(Organization.created_at, Organization.id)
     ).all()
-    return [_summary(db, directory, org) for org in orgs]
+    user_counts = directory.user_counts_by_organization({org.id for org in orgs})
+    return [_summary(db, org, user_counts[org.id]) for org in orgs]
 
 
 @router.patch("/{organization_id}/status", response_model=OrganizationSummary)
@@ -80,10 +87,27 @@ def change_organization_status(
     directory: Directory,
 ) -> OrganizationSummary:
     org = _get_organization(db, organization_id)
-    org.status = "suspended" if body.suspended else "active"
+    new_status = "suspended" if body.suspended else "active"
+    if org.status != new_status:
+        action = "suspended" if body.suspended else "reactivated"
+        event_type = (
+            EventType.ORGANIZATION_SUSPENDED
+            if body.suspended
+            else EventType.ORGANIZATION_REACTIVATED
+        )
+        record_event(
+            db,
+            organization_id=None,
+            event_type=event_type,
+            actor=_admin,
+            summary=f"Organization {org.name} {action}.",
+            subject_id=str(org.id),
+            details={"organization_id": str(org.id), "organization_name": org.name},
+        )
+        org.status = new_status
     db.commit()
     db.refresh(org)
-    return _summary(db, directory, org)
+    return _summary(db, org, len(directory.list_users(org.id)))
 
 
 class DeleteConfirmation(BaseModel):
@@ -136,8 +160,21 @@ def delete_organization(
             | (CheckResult.run_id.in_(run_ids))
         )
     )
+    db.execute(text("SET LOCAL bizpartnercheck.allow_evidence_delete = 'on'"))
+    db.execute(
+        delete(EvidenceRecord).where(EvidenceRecord.organization_id == organization_id)
+    )
     db.execute(delete(CheckRun).where(CheckRun.organization_id == organization_id))
     db.execute(delete(Partner).where(Partner.organization_id == organization_id))
+    record_event(
+        db,
+        organization_id=None,
+        event_type=EventType.ORGANIZATION_DELETED,
+        actor=_admin,
+        summary=f"Organization {org.name} deleted.",
+        subject_id=str(org.id),
+        details={"organization_id": str(org.id), "organization_name": org.name},
+    )
     # Required by append-only trigger; transaction local, not global.
     db.execute(text("SET LOCAL bizpartnercheck.allow_security_event_delete = 'on'"))
     db.execute(
