@@ -71,6 +71,8 @@ A finished run also has `overall`: GREEN, YELLOW or RED with the reasons (S5.2,
   (`record_result`), so polling shows the progress source by source.
 - At the end `finish_run` adds `ERROR` for sources that did not answer and sets the final
   status, under a lock on the run row, so a result can never be added to a finished run.
+- In the same transaction it saves the evidence record of the run (S6.1,
+  [evidence-records.md](evidence-records.md)).
 
 ## Code
 
@@ -150,7 +152,7 @@ and writes to the database, so it only runs on request:
 $env:RUN_PERFORMANCE_TESTS="1"; uv run pytest tests/test_check_run_performance.py -s
 ```
 
-## Not done yet
+## History (S6.2)
 
-- A "Check again" button on the result screen (`/checks/...`) follows with S6.2 (history and
-  detail view); today it is in the partner list and on the partner page.
+All runs of the organisation, with filters, and the "Check again" button on the result screen
+(`/checks/...`): [check-history.md](check-history.md).
