@@ -56,7 +56,7 @@ async def lifespan(app_: FastAPI) -> AsyncIterator[None]:
         yield
 
 
-app = FastAPI(title="BizPartnerCheck API", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="BizPartnerCheck API", version="1.0.0", lifespan=lifespan)
 
 REQUEST_PARTS = {"body", "path", "query", "header", "cookie"}
 API_PREFIX = "/api/v1"
