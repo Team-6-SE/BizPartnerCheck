@@ -212,6 +212,89 @@ class EvidenceRecord(Base):
     content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
 
 
+class ApiToken(Base):
+    """An API token for ERP or accounting software (SCRUM-57).
+
+    The token itself is a Keycloak client (client credentials) bound to the
+    organisation. This row keeps what the API needs to accept or refuse it on every
+    request: a revoked or expired token is refused at once, even if Keycloak issued an
+    access token for it a moment earlier. The client secret is never stored here.
+    See docs/api-tokens.md.
+    """
+
+    __tablename__ = "api_tokens"
+    __table_args__ = (
+        UniqueConstraint("client_id", name="uq_api_tokens_client_id"),
+        CheckConstraint("scope IN ('checker', 'reviewer')", name="ck_api_tokens_scope"),
+        Index("ix_api_tokens_organization", "organization_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("organizations.id"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    # "checker": start checks and read results; "reviewer": read only.
+    scope: Mapped[str] = mapped_column(String(20), nullable=False)
+    # The Keycloak client: clientId (what the software sends) and Keycloak's internal ID.
+    client_id: Mapped[str] = mapped_column(String(100), nullable=False)
+    keycloak_client_uuid: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_by_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_by_name: Mapped[str | None] = mapped_column(String(255))
+    created_by_email: Mapped[str | None] = mapped_column(String(320))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_by_id: Mapped[str | None] = mapped_column(String(64))
+    revoked_by_email: Mapped[str | None] = mapped_column(String(320))
+
+
+class ApiIdempotencyKey(Base):
+    """An Idempotency-Key the Check API has seen (SCRUM-54).
+
+    The same key of an organisation always gives the same check run; a key reused for
+    a different request is refused. See docs/check-api.md.
+    """
+
+    __tablename__ = "api_idempotency_keys"
+    __table_args__ = (
+        UniqueConstraint("organization_id", "key", name="uq_api_idempotency_keys_key"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("organizations.id"), nullable=False
+    )
+    key: Mapped[str] = mapped_column(String(255), nullable=False)
+    # SHA-256 of the request body, to notice a key reused for another request.
+    request_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    run_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("check_runs.id"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class ApiTokenUsage(Base):
+    """Requests of an API token per minute, for the request limit (SCRUM-54)."""
+
+    __tablename__ = "api_token_usage"
+
+    token_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("api_tokens.id", ondelete="CASCADE"), primary_key=True
+    )
+    window_start: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), primary_key=True
+    )
+    count: Mapped[int] = mapped_column(nullable=False, default=0)
+
+
 class SecurityEvent(Base):
     """Security log: sign-ins, failed sign-ins, user and role changes, tokens, exports.
 

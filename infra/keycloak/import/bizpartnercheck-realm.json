@@ -242,6 +242,7 @@
       "clientRoles": {
         "realm-management": [
           "manage-users",
+          "manage-clients",
           "view-realm"
         ]
       }

@@ -22,6 +22,8 @@ from app.auth import TokenVerifier, get_token_verifier
 from app.checks.executor import get_session_factory
 from app.checks.queue import get_run_dispatcher, run_in_background
 from app.db.models import (
+    ApiIdempotencyKey,
+    ApiToken,
     BmfImport,
     BmfListEntry,
     CheckResult,
@@ -269,9 +271,12 @@ def db(database_ready: None) -> Iterator[Session]:
     session.execute(text("SET LOCAL bizpartnercheck.allow_evidence_delete = 'on'"))
     session.execute(delete(EvidenceRecord))
     session.execute(text("SET LOCAL bizpartnercheck.allow_evidence_delete = 'off'"))
+    session.execute(delete(ApiIdempotencyKey))
     session.execute(delete(CheckResult))
     session.execute(delete(CheckRun))
     session.execute(delete(Partner))
+    # API tokens you created by hand must not change test results (SCRUM-57).
+    session.execute(delete(ApiToken))
     session.execute(delete(BmfListEntry))
     session.execute(delete(BmfImport))
     # A VAT number set by hand in the local database must not change test results.

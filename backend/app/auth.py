@@ -21,7 +21,8 @@ Details: docs/authentication.md
 import os
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from typing import Annotated, Any
 
@@ -29,6 +30,11 @@ import jwt
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from sqlalchemy import delete
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
+
+from app.db.session import get_db
 from app.errors import error_body
 
 DEFAULT_ISSUER = "http://localhost:8080/realms/bizpartnercheck"
@@ -41,6 +47,21 @@ ORG_ADMIN_ROLE = "org-admin"
 # Runs the platform for all customers (e.g. data source imports); not a customer role.
 PLATFORM_ADMIN_ROLE = "platform-admin"
 
+# Keycloak clients of API tokens are named "api-token-<id>" (SCRUM-57, app/api_tokens).
+API_TOKEN_CLIENT_PREFIX = "api-token-"
+
+
+def api_token_id_from_client(client_id: object) -> uuid.UUID | None:
+    """The token ID in a client ID like "api-token-<uuid>", or None."""
+    if not isinstance(client_id, str) or not client_id.startswith(
+        API_TOKEN_CLIENT_PREFIX
+    ):
+        return None
+    try:
+        return uuid.UUID(client_id.removeprefix(API_TOKEN_CLIENT_PREFIX))
+    except ValueError:
+        return None
+
 
 @dataclass(frozen=True)
 class CurrentUser:
@@ -49,6 +70,9 @@ class CurrentUser:
     name: str | None
     organization_id: uuid.UUID | None = None
     roles: frozenset[str] = frozenset()  # Keycloak realm roles, e.g. "org-admin"
+    # Set when software calls with an API token (SCRUM-57) instead of a person; taken
+    # from the Keycloak client ID ("azp": "api-token-<id>").
+    api_token_id: uuid.UUID | None = None
 
 
 class TokenError(Exception):
@@ -87,16 +111,38 @@ class TokenVerifier:
             # Keycloak answered, but not with a usable key set (empty, HTML, wrong key type).
             raise AuthUnavailable() from exc
 
+        api_token_id = None
         try:
-            claims = jwt.decode(
-                token,
-                key,
-                algorithms=ALGORITHMS,
-                audience=self.audience,
-                issuer=self.issuer,
-                leeway=LEEWAY_SECONDS,
-                options={"require": ["exp", "iat", "iss", "aud", "sub"]},
-            )
+            try:
+                claims = jwt.decode(
+                    token,
+                    key,
+                    algorithms=ALGORITHMS,
+                    audience=self.audience,
+                    issuer=self.issuer,
+                    leeway=LEEWAY_SECONDS,
+                    options={"require": ["exp", "iat", "iss", "aud", "sub"]},
+                )
+            except (jwt.InvalidAudienceError, jwt.MissingRequiredClaimError) as exc:
+                # API tokens (SCRUM-57): Keycloak does not let our service account add an
+                # audience to the clients it creates, so their access tokens are not
+                # addressed to this API. They are accepted only from clients this API
+                # created ("api-token-<id>"); get_current_user then looks the ID up in
+                # the api_tokens table and refuses unknown, revoked and expired ones.
+                claims = jwt.decode(
+                    token,
+                    key,
+                    algorithms=ALGORITHMS,
+                    issuer=self.issuer,
+                    leeway=LEEWAY_SECONDS,
+                    options={
+                        "require": ["exp", "iat", "iss", "sub"],
+                        "verify_aud": False,
+                    },
+                )
+                api_token_id = api_token_id_from_client(claims.get("azp"))
+                if api_token_id is None:
+                    raise exc
         except jwt.InvalidKeyError as exc:
             # The key from Keycloak cannot be used for RS256 (wrong key type).
             raise AuthUnavailable() from exc
@@ -128,12 +174,19 @@ class TokenVerifier:
                 raise TokenError(
                     "invalid_token", "The sign-in token is not valid."
                 ) from exc
+        # Any token from an API token client counts as one, also if it is addressed to
+        # this API, so a revoked token can never pass as a person.
+        api_token_id = api_token_id or api_token_id_from_client(claims.get("azp"))
+        if api_token_id is not None:
+            # The organisation of an API token comes from the api_tokens table only.
+            organization_id = None
         return CurrentUser(
             id=claims["sub"],
             email=claims.get("email"),
             name=claims.get("name") or claims.get("preferred_username"),
             organization_id=organization_id,
             roles=frozenset(role for role in roles if isinstance(role, str)),
+            api_token_id=api_token_id,
         )
 
 
@@ -171,17 +224,116 @@ def _unauthorized(code: str, message: str) -> HTTPException:
 _bearer = HTTPBearer(auto_error=False)
 
 
+# "Last used" of an API token is written at most once a minute, not on every request.
+LAST_USED_PRECISION = timedelta(minutes=1)
+# Requests one API token may send per minute (SCRUM-54); API_TOKEN_RATE_LIMIT changes it.
+DEFAULT_API_TOKEN_RATE_LIMIT = 60
+
+
+class RateLimited(Exception):
+    """An API token sent more requests this minute than it may."""
+
+    def __init__(self, retry_after: int) -> None:
+        super().__init__("rate_limited")
+        self.retry_after = retry_after
+
+
+def api_token_rate_limit() -> int:
+    """Requests per minute and API token; 0 or less switches the limit off."""
+    try:
+        return int(os.environ.get("API_TOKEN_RATE_LIMIT", DEFAULT_API_TOKEN_RATE_LIMIT))
+    except ValueError:
+        return DEFAULT_API_TOKEN_RATE_LIMIT
+
+
+def _count_request(db: Session, token_id: uuid.UUID, now: datetime) -> None:
+    """Count the request in the token's current minute; RateLimited above the limit.
+
+    A fixed one-minute window in Postgres: every API process sees the same count,
+    without Redis. Old windows of the token are removed on the way.
+    """
+    from app.db.models import ApiTokenUsage
+
+    limit = api_token_rate_limit()
+    if limit <= 0:
+        return
+    window = now.replace(second=0, microsecond=0)
+    db.execute(
+        delete(ApiTokenUsage).where(
+            ApiTokenUsage.token_id == token_id, ApiTokenUsage.window_start < window
+        )
+    )
+    count = db.scalar(
+        insert(ApiTokenUsage)
+        .values(token_id=token_id, window_start=window, count=1)
+        .on_conflict_do_update(
+            index_elements=[ApiTokenUsage.token_id, ApiTokenUsage.window_start],
+            set_={"count": ApiTokenUsage.count + 1},
+        )
+        .returning(ApiTokenUsage.count)
+    )
+    if count is not None and count > limit:
+        db.commit()
+        retry_after = 60 - now.second
+        raise RateLimited(max(retry_after, 1))
+
+
+def _check_api_token(db: Session, user: CurrentUser) -> CurrentUser:
+    """An API token is refused at once when it is revoked or expired (SCRUM-57).
+
+    Keycloak may have issued the access token a moment before the revocation; the
+    signature alone cannot tell, so the API looks the token up on every request.
+    """
+    # Imported here: the models import nothing from this module, but keep auth light.
+    from app.db.models import ApiToken
+
+    token = db.get(ApiToken, user.api_token_id)
+    if token is None:
+        raise TokenError("token_revoked", "This API token is not valid.")
+    if token.revoked_at is not None:
+        raise TokenError("token_revoked", "This API token has been revoked.")
+    now = datetime.now(UTC)
+    if token.expires_at <= now:
+        raise TokenError("token_expired", "This API token has expired.")
+    _count_request(db, token.id, now)
+    if token.last_used_at is None or now - token.last_used_at >= LAST_USED_PRECISION:
+        token.last_used_at = now
+    db.commit()
+    # Check runs and the security log show the token's name instead of the
+    # technical name of its Keycloak service account.
+    return replace(
+        user,
+        name=f"API token: {token.name}",
+        email=None,
+        organization_id=token.organization_id,
+    )
+
+
 def get_current_user(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
     verifier: Annotated[TokenVerifier, Depends(get_token_verifier)],
+    db: Annotated[Session, Depends(get_db)],
 ) -> CurrentUser:
-    """FastAPI dependency: the signed-in user, or 401."""
+    """FastAPI dependency: the signed-in user (or API token), or 401."""
     if credentials is None or not credentials.credentials:
         raise _unauthorized("not_authenticated", "Please sign in.")
     try:
-        return verifier.verify(credentials.credentials)
+        user = verifier.verify(credentials.credentials)
+        if user.api_token_id is not None:
+            user = _check_api_token(db, user)
+        return user
     except TokenError as exc:
         raise _unauthorized(exc.code, exc.message) from exc
+    except RateLimited as exc:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=error_body(
+                "rate_limited",
+                "Too many requests with this API token. "
+                f"Please wait {exc.retry_after} seconds.",
+            )["detail"],
+            headers={"Retry-After": str(exc.retry_after)},
+        ) from exc
     except AuthUnavailable as exc:
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,

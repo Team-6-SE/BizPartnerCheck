@@ -15,6 +15,8 @@ from sqlalchemy.orm import Session
 
 from app.auth import PlatformAdmin
 from app.db.models import (
+    ApiIdempotencyKey,
+    ApiToken,
     CheckResult,
     CheckRun,
     EvidenceRecord,
@@ -141,6 +143,18 @@ def delete_organization(
         raise api_error(
             409, "organization_has_users", "Remove or transfer users before deletion."
         )
+    # API tokens are Keycloak clients too: revoking them removes the clients.
+    if db.scalar(
+        select(func.count(ApiToken.id)).where(
+            ApiToken.organization_id == organization_id,
+            ApiToken.revoked_at.is_(None),
+        )
+    ):
+        raise api_error(
+            409,
+            "organization_has_api_tokens",
+            "Revoke the organisation's API tokens before deletion.",
+        )
     if db.scalar(
         select(func.count(CheckRun.id)).where(
             CheckRun.organization_id == organization_id,
@@ -164,8 +178,14 @@ def delete_organization(
     db.execute(
         delete(EvidenceRecord).where(EvidenceRecord.organization_id == organization_id)
     )
+    db.execute(
+        delete(ApiIdempotencyKey).where(
+            ApiIdempotencyKey.organization_id == organization_id
+        )
+    )
     db.execute(delete(CheckRun).where(CheckRun.organization_id == organization_id))
     db.execute(delete(Partner).where(Partner.organization_id == organization_id))
+    db.execute(delete(ApiToken).where(ApiToken.organization_id == organization_id))
     record_event(
         db,
         organization_id=None,
