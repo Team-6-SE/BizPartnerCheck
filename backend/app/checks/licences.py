@@ -6,11 +6,13 @@ When starting a check the user can pick the trades the job needs, e.g. "Baumeist
 and "Elektrotechnik" (stored on the run as required_trades). After the run, each one
 is compared with the partner's GISA licences:
 
-    held      an active licence of this trade
+    held      an active licence of this trade, without a restriction
     missing   GISA answered, and no active licence of this trade (also: only an ended
               or suspended one, or no licence at all)
     unknown   GISA could not tell: error, not asked (no FN, or GISA not set up),
-              or a licence of this trade whose state is unclear
+              a licence of this trade whose state is unclear, or only a restricted
+              one ("Baumeister eingeschränkt auf Erdbau"): the user checks whether
+              the restriction covers the job
 
 The comparison is computed when the run is read, from the stored GISA answer, so it
 always matches what the GISA result shows. It does not change the overall traffic
@@ -48,8 +50,9 @@ def _trade(id_: str, name: str, label: str, pattern: str) -> Trade:
 
 
 # Regulated trades (reglementierte Gewerbe, § 94 GewO 1994) a checker typically needs
-# for construction, building services and transport; a licence "eingeschränkt auf ..."
-# (restricted) still counts. Order: as shown on the screen.
+# for construction, building services and transport. A licence "eingeschränkt auf ..."
+# (restricted) matches its trade, but gives "unknown", not "held" (see _RESTRICTED).
+# Order: as shown on the screen.
 TRADES: tuple[Trade, ...] = (
     _trade("baumeister", "Baumeister", "Master builder", r"\bbaumeister"),
     _trade("holzbau", "Holzbau-Meister", "Timber construction", r"\bholzbau-?meister|\bzimmer(?:er|meister)"),
@@ -74,6 +77,18 @@ TRADES: tuple[Trade, ...] = (
 )  # fmt: skip
 
 TRADES_BY_ID = {trade.id: trade for trade in TRADES}
+
+# "Baumeister eingeschränkt auf Erdbau", "... beschränkt auf ...": the licence covers
+# only part of the trade, so we cannot say that the job is covered. ("beschränkter
+# Haftung" does not match: whole words only.)
+_RESTRICTED = re.compile(r"\b(?:eingeschränkt|beschränkt)\b", re.IGNORECASE)
+
+
+def is_restricted(licence: dict[str, Any]) -> bool:
+    wording = licence.get("trade")
+    return isinstance(wording, str) and bool(_RESTRICTED.search(wording))
+
+
 MAX_REQUIRED_TRADES = len(TRADES)
 
 
@@ -149,9 +164,16 @@ def compare(
             }
             for m in matches
         ]
+        active = [m for m in matches if m.get("state") == gisa.ACTIVE]
         states = {m.get("state") for m in matches}
-        if gisa.ACTIVE in states:
+        if any(not is_restricted(m) for m in active):
             state, text = "held", f"GISA lists an active licence for {trade.name}."
+        elif active:
+            state, text = (
+                "unknown",
+                f"GISA lists only a restricted licence for {trade.name} "
+                f'("{active[0].get("trade")}"). Please check whether it covers the job.',
+            )
         elif gisa.UNKNOWN in states:
             state, text = (
                 "unknown",

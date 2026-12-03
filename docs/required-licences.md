@@ -26,7 +26,8 @@ English label). Adding a trade is one line in that file.
 
 | GISA result | Licence of this trade | Shown as |
 |---|---|---|
-| OK, FINDING or REVIEW (GISA answered) | at least one active | **Held** |
+| OK, FINDING or REVIEW (GISA answered) | at least one active, without a restriction | **Held** |
+| | active, but only restricted ones ("eingeschränkt auf ...") | **Unknown**: please check whether it covers the job |
 | | only ended or suspended ones, or none at all | **Missing** |
 | | one whose state GISA does not make clear | **Unknown** |
 | ERROR | – | **Unknown**: GISA could not be checked |
@@ -37,14 +38,16 @@ English label). Adding a trade is one line in that file.
 (the same rule as everywhere: a wrong red is worse than "could not check").
 
 **Matching** is on the wording of the licence (GISA `Wortlaut`), whole words from the start, case-insensitive:
-"Baumeister eingeschränkt auf ..." counts as Baumeister, "Holzbau-Meister" does not. The trade keys
+"Baumeister eingeschränkt auf Erdbau" is a Baumeister licence, "Holzbau-Meister" is not. A licence whose
+wording says "eingeschränkt" or "beschränkt" covers only part of the trade, so it gives "Unknown" with the full
+wording, and the user decides whether it covers the job ("Gesellschaft mit beschränkter Haftung" in a name is
+not a restriction). An unrestricted active licence of the same trade still gives "Held". The trade keys
 (`GewerbeSchluessel`) would be exact, but we have no verified list of them yet; once we have (the code table
 is open data on data.gv.at), match on the key instead.
 
 **Overall result.** A missing licence does **not** change the traffic light: that stays the result of the
 sources ([overall-result.md](overall-result.md)). The required licences are shown in their own box right
-under it, red when one is missing. Whether a missing licence should make the overall result red is a
-question for the product owner.
+under it, red when one is missing (decided with the team).
 
 ## Where it is shown
 
@@ -60,5 +63,5 @@ question for the product owner.
 
 1. The exact wording of the licences in our catalogue (e.g. "Gas- und Sanitärtechnik" vs. the older
    "Installateur"); add patterns where needed.
-2. Restricted licences ("eingeschränkt auf ...") currently count as held. Some restrictions may not cover
-   the job; the screen shows the full wording so the user can see it.
+2. How restrictions are written in real licences: only "eingeschränkt auf ..." / "beschränkt auf ..." in the
+   wording, or also in a separate field of `GetGewerbeV2` (then read that field too).

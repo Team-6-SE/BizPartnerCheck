@@ -84,7 +84,6 @@ def test_reviewer_may_read_the_catalogue(anonymous_client: TestClient, tokens) -
     ("wording", "trade"),
     [
         ("Baumeister", "baumeister"),
-        ("Baumeister eingeschränkt auf ausführende Tätigkeiten", "baumeister"),
         ("Holzbau-Meister", "holzbau"),
         ("Elektrotechnik", "elektrotechnik"),
         ("Gas- und Sanitärtechnik", "gas_sanitaer"),
@@ -315,3 +314,93 @@ def test_check_api_with_unknown_trade_adds_no_partner(
     assert response.status_code == 422
     assert response.json()["detail"]["code"] == "unknown_trade"
     assert db.scalars(select(Partner)).all() == []
+
+
+@pytest.mark.parametrize(
+    "wording",
+    [
+        "Baumeister eingeschränkt auf Erdbau",
+        "Elektrotechnik, beschränkt auf Schwachstromanlagen",
+    ],
+)
+def test_restricted_licence_is_unknown_not_held(wording: str) -> None:
+    trade = "baumeister" if "Baumeister" in wording else "elektrotechnik"
+    raw = {"stichtag": "2026-12-03", "licences": [licence(wording)]}
+
+    (result,) = compare([trade], CheckStatus.OK.value, raw)
+
+    assert result.state == "unknown"
+    assert "restricted" in result.explanation
+    assert wording in result.explanation
+
+
+def test_unrestricted_licence_wins_over_a_restricted_one() -> None:
+    raw = {
+        "stichtag": "2026-12-03",
+        "licences": [
+            licence("Baumeister eingeschränkt auf Erdbau"),
+            licence("Baumeister", gisaNumber="2"),
+        ],
+    }
+
+    (result,) = compare(["baumeister"], CheckStatus.OK.value, raw)
+
+    assert result.state == "held"
+
+
+def test_company_form_in_the_wording_is_not_a_restriction() -> None:
+    raw = {
+        "stichtag": "2026-12-03",
+        "licences": [
+            licence("Baumeister (Muster Gesellschaft mit beschränkter Haftung)")
+        ],
+    }
+
+    (result,) = compare(["baumeister"], CheckStatus.OK.value, raw)
+
+    assert result.state == "held"
+
+
+@pytest.mark.usefixtures("gisa_enabled")
+def test_same_key_with_trades_in_another_order_is_the_same_check(
+    client: TestClient, db: Session
+) -> None:
+    headers = {"Idempotency-Key": "order-1"}
+    body = {"company_register_number": "123456a"}
+    first = client.post(
+        "/api/v1/checks",
+        json={**body, "required_trades": ["elektrotechnik", "baumeister"]},
+        headers=headers,
+    )
+    again = client.post(
+        "/api/v1/checks",
+        json={
+            **body,
+            "required_trades": ["baumeister", "elektrotechnik", "baumeister"],
+        },
+        headers=headers,
+    )
+
+    assert first.status_code == 202, first.text
+    assert again.status_code == 200, again.text
+    assert again.json()["check_id"] == first.json()["check_id"]
+    assert len(db.scalars(select(CheckRun)).all()) == 1
+
+
+@pytest.mark.usefixtures("gisa_enabled")
+def test_same_key_with_other_trades_is_still_409(client: TestClient) -> None:
+    headers = {"Idempotency-Key": "order-2"}
+    body = {"company_register_number": "123456a"}
+    client.post(
+        "/api/v1/checks",
+        json={**body, "required_trades": ["baumeister"]},
+        headers=headers,
+    )
+
+    response = client.post(
+        "/api/v1/checks",
+        json={**body, "required_trades": ["tischler"]},
+        headers=headers,
+    )
+
+    assert response.status_code == 409

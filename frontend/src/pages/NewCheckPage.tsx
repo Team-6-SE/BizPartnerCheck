@@ -219,6 +219,8 @@ export function NewCheckPage() {
                     <ul className="flex flex-col gap-2" aria-label="Companies in the register">
                       {search.matches.map((match) => {
                         const selected = chosen?.register_number === match.register_number
+                        // A deleted company cannot be a new partner: shown for orientation only.
+                        const choosable = match.status === 'active'
                         return (
                           <li
                             key={match.register_number}
@@ -245,16 +247,24 @@ export function NewCheckPage() {
                                 </p>
                               </div>
                             </div>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant={selected ? 'default' : 'outline'}
-                              aria-pressed={selected}
-                              aria-label={`Use ${match.name}, FN ${match.register_number}`}
-                              onClick={() => choose(match)}
-                            >
-                              {selected ? 'Chosen' : 'Use this company'}
-                            </Button>
+                            {choosable ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant={selected ? 'default' : 'outline'}
+                                aria-pressed={selected}
+                                aria-label={`Use ${match.name}, FN ${match.register_number}`}
+                                onClick={() => choose(match)}
+                              >
+                                {selected ? 'Chosen' : 'Use this company'}
+                              </Button>
+                            ) : (
+                              <p className="text-xs text-muted-foreground sm:max-w-48 sm:text-right">
+                                {match.status === 'deleted'
+                                  ? 'Deleted from the register, cannot be chosen.'
+                                  : 'Former entry, cannot be chosen.'}
+                              </p>
+                            )}
                           </li>
                         )
                       })}

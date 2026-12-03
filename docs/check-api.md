@@ -48,7 +48,8 @@ Send **either** `partner_id` (a partner you already know) **or** its numbers:
 
 Optional: `"required_trades": ["baumeister", "elektrotechnik"]` (ids from `GET /api/v1/trades`). The run then
 shows for each trade whether the partner holds an active GISA licence (`run.required_licences`, see
-[required-licences.md](required-licences.md)).
+[required-licences.md](required-licences.md)). For the Idempotency-Key the order of the trades makes no
+difference: the same trades in another order are the same request.
 
 - The numbers are normalised and validated as in the app (`422` with the field when one
   is invalid, `missing_identifier` when there is none).

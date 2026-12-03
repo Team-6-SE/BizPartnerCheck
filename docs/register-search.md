@@ -29,7 +29,7 @@ Code: `backend/app/partners/name_search.py`. Nothing of the search is stored; it
 **Answer:** one `ERGEBNIS` per company with `FNR`, `STATUS` (empty for a current company), `NAME`, `SITZ`,
 `RECHTSFORM` (`CODE`, `TEXT`) and `GERICHT` (`CODE`, `TEXT`). We show name, FN, seat and legal form, current
 companies first. Deleted companies are shown too, marked "Deleted", so the user sees why the one they
-remember is not current. At most 25 matches; with more the screen asks for a longer name.
+remember is not current, but they cannot be chosen. At most 25 matches; with more the screen asks for a longer name.
 
 ## API
 
@@ -58,8 +58,8 @@ remember is not current. At most 25 matches; with more the screen asks for a lon
 
 ## Screen
 
-**New Check** (`/checks/new`) starts with "Find the company by name". Each match has a "Use this company"
-button; the chosen one fills the company register number and the name (acceptance criterion 2). The VAT
+**New Check** (`/checks/new`) starts with "Find the company by name". Each current match has a "Use this
+company" button (deleted and former entries have none); the chosen one fills the company register number and the name (acceptance criterion 2). The VAT
 number is not in the search answer, so it stays as typed. Then **Run check** starts all checks through the
 Check API ([check-api.md](check-api.md)): a partner the organisation already has is found by its number, a
 new one is added.

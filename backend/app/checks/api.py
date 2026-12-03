@@ -96,7 +96,11 @@ def _accepted(run: RunRead, partner_created: bool = False) -> CheckAccepted:
 
 def _request_hash(body: CheckRequest) -> str:
     data = body.model_dump(mode="json")
-    if not data["required_trades"]:
+    # The same trades in another order (or twice) are the same request.
+    trades = sorted(set(data["required_trades"]))
+    if trades:
+        data["required_trades"] = trades
+    else:
         # Left out when empty, so keys stored before S4.7 still match their request.
         del data["required_trades"]
     canonical = json.dumps(data, sort_keys=True)
