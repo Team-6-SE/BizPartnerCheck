@@ -18,7 +18,7 @@ from datetime import datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -32,6 +32,13 @@ from app.adapters.hfu import get_hfu_adapter
 from app.adapters.vies import get_vies_adapter
 from app.auth import AuthenticatedUser
 from app.checks.evidence import verify_evidence
+from app.checks.licences import (
+    MAX_REQUIRED_TRADES,
+    RequiredLicence,
+    compare_run,
+    known_trades,
+    unknown_trades,
+)
 from app.checks.executor import SessionFactory, get_session_factory
 from app.checks.overall import DISCLAIMER, Level, overall_result, sources_left_out
 from app.checks.queue import RunDispatcher, get_run_dispatcher
@@ -149,6 +156,10 @@ class RunRead(BaseModel):
     previous_run_id: uuid.UUID | None = None
     # Sources whose status changed since that run; empty while running.
     changes: list[RunChange] = []
+    # Trades the job needs, chosen at the start (S4.7); empty if none were chosen.
+    required_trades: list[str] = []
+    # Held / missing / unknown for each of them, from the GISA result.
+    required_licences: list[RequiredLicence] = []
 
     @classmethod
     def from_run(
@@ -177,6 +188,8 @@ class RunRead(BaseModel):
             ),
             previous_run_id=previous[0].id if previous else None,
             changes=_changes(results, previous[1]) if previous else [],
+            required_trades=list(run.required_trades or []),
+            required_licences=compare_run(run, results),
         )
 
 
@@ -258,6 +271,26 @@ def get_run_adapters(
 Adapters = Annotated[dict[str, SourceAdapter], Depends(get_run_adapters)]
 
 
+class RunOptions(BaseModel):
+    """Optional choices when starting a run."""
+
+    # Trades the job needs (ids from GET /trades); compared with the GISA licences.
+    required_trades: list[str] = Field(default=[], max_length=MAX_REQUIRED_TRADES)
+
+
+def validated_trades(ids: list[str] | None) -> list[str]:
+    """The required trades in catalogue order; 422 for an id that is not in it."""
+    unknown = unknown_trades(ids)
+    if unknown:
+        raise api_error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "unknown_trade",
+            f"Unknown trade: {', '.join(unknown)}. See GET /api/v1/trades.",
+            field="required_trades",
+        )
+    return known_trades(ids)
+
+
 @router.post(
     "/partners/{partner_id}/runs",
     response_model=RunRead,
@@ -277,6 +310,7 @@ def start_check_run(
     adapters: Adapters,
     sessions: Sessions,
     dispatch: Dispatcher,
+    options: RunOptions | None = None,
 ) -> RunRead:
     """Start all checks of a partner at once and return the run immediately (202).
 
@@ -286,8 +320,12 @@ def start_check_run(
     gives ERROR and makes the run incomplete. While a run of the partner is still
     going on, the same run is returned instead of starting another one (so the
     sources are not flooded with requests).
+
+    The optional body names the trades the job needs (`required_trades`, S4.7); the
+    run shows for each of them whether the partner holds an active GISA licence.
     """
     require_active_organization(db, organization_id)
+    required_trades = validated_trades(options.required_trades if options else None)
     partner = db.scalar(
         select(Partner)
         .where(Partner.id == partner_id, Partner.organization_id == organization_id)
@@ -317,6 +355,7 @@ def start_check_run(
         started_by=user.id,
         started_by_name=user.name,
         started_by_email=user.email,
+        required_trades=required_trades,
     )
     db.commit()
     try:

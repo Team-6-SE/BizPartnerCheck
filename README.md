@@ -133,6 +133,8 @@ lost: admin console → Users → `admin@bizpartnercheck.local` → Credentials 
 - BMF fake-company list: import, matching and the 24-hour warning: [docs/bmf.md](docs/bmf.md)
 - Firmenbuch check: API key, statuses, stored data and what to verify: [docs/firmenbuch.md](docs/firmenbuch.md)
 - GISA licence check: personal API key, statuses, licence list and what to verify: [docs/gisa.md](docs/gisa.md)
+- Find a company by name in the Firmenbuch and choose the right match: [docs/register-search.md](docs/register-search.md)
+- Required licences: the trades a job needs, compared with GISA: [docs/required-licences.md](docs/required-licences.md)
 - Self-registration of new organisations (`/register`, e-mail link in Mailpit): [docs/registration.md](docs/registration.md)
 - Partner directory: search, sorting, archive, partner page: [docs/partner-directory.md](docs/partner-directory.md)
 - Overall result (GREEN, YELLOW, RED), its rules and the result screen: [docs/overall-result.md](docs/overall-result.md)

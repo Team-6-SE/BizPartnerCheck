@@ -44,6 +44,7 @@ TEXTS = {
         "retrieved_at": "Retrieved at",
         "list_version": "List as of",
         "explanation": "Explanation",
+        "required": "Required licences",
         "integrity": "Integrity",
         "hash": "SHA-256 hash of the record",
         "hash_note": "Check it with GET /api/v1/runs/{run_id}/evidence/verify.",
@@ -75,6 +76,7 @@ TEXTS = {
         "retrieved_at": "Abgefragt am",
         "list_version": "Listenstand",
         "explanation": "Erläuterung (Englisch)",
+        "required": "Erforderliche Gewerbeberechtigungen",
         "integrity": "Integrität",
         "hash": "SHA-256-Hash des Datensatzes",
         "hash_note": "Prüfen mit GET /api/v1/runs/{run_id}/evidence/verify.",
@@ -93,6 +95,11 @@ STATUS_DE = {
     "incomplete": "unvollständig",
 }
 LEVEL_DE = {"GREEN": "Grün", "YELLOW": "Gelb", "RED": "Rot"}
+# Required licences (S4.7): held / missing / unknown.
+LICENCE_STATE = {
+    "en": {"held": "held", "missing": "MISSING", "unknown": "unknown"},
+    "de": {"held": "vorhanden", "missing": "FEHLT", "unknown": "unbekannt"},
+}
 
 DISCLAIMER_DE = (
     "Dieses Ergebnis dient nur der Information. Es zeigt, was die offiziellen Quellen zum "
@@ -223,6 +230,20 @@ def render_report(
             pdf.row("list_version", time_text(result["list_version"], language))
         pdf.row("explanation", result["explanation"])
         pdf.ln(1)
+
+    required = content.get("required_licences") or []
+    if required:
+        pdf.heading("required")
+        for item in required:
+            # Name and result on their own lines: long trade names do not fit a column.
+            pdf.set_font("DejaVu", "B", 9)
+            pdf.multi_cell(0, 5, item["name"], new_x="LMARGIN", new_y="NEXT")
+            pdf.set_font("DejaVu", "", 9)
+            state = LICENCE_STATE[language].get(item["state"], item["state"])
+            pdf.multi_cell(
+                0, 5, f"{state}: {item['explanation']}", new_x="LMARGIN", new_y="NEXT"
+            )
+            pdf.ln(1)
 
     pdf.heading("integrity")
     pdf.set_font("DejaVu", "", 8.5)

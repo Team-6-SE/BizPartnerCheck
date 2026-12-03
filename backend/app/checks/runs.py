@@ -63,6 +63,7 @@ def start_run(
     started_by: str | None,
     started_by_name: str | None = None,
     started_by_email: str | None = None,
+    required_trades: list[str] | None = None,
 ) -> CheckRun:
     """Create a running run. The caller commits (e.g. together with the queue job).
 
@@ -80,6 +81,7 @@ def start_run(
         started_by=started_by,
         started_by_name=_cut(started_by_name, NAME_LENGTH),
         started_by_email=_cut(started_by_email, EMAIL_LENGTH),
+        required_trades=list(required_trades) if required_trades else None,
     )
     db.add(run)
     db.flush()
