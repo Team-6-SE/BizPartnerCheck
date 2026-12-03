@@ -30,6 +30,8 @@ import jwt
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from sqlalchemy import delete
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
@@ -224,6 +226,56 @@ _bearer = HTTPBearer(auto_error=False)
 
 # "Last used" of an API token is written at most once a minute, not on every request.
 LAST_USED_PRECISION = timedelta(minutes=1)
+# Requests one API token may send per minute (SCRUM-54); API_TOKEN_RATE_LIMIT changes it.
+DEFAULT_API_TOKEN_RATE_LIMIT = 60
+
+
+class RateLimited(Exception):
+    """An API token sent more requests this minute than it may."""
+
+    def __init__(self, retry_after: int) -> None:
+        super().__init__("rate_limited")
+        self.retry_after = retry_after
+
+
+def api_token_rate_limit() -> int:
+    """Requests per minute and API token; 0 or less switches the limit off."""
+    try:
+        return int(os.environ.get("API_TOKEN_RATE_LIMIT", DEFAULT_API_TOKEN_RATE_LIMIT))
+    except ValueError:
+        return DEFAULT_API_TOKEN_RATE_LIMIT
+
+
+def _count_request(db: Session, token_id: uuid.UUID, now: datetime) -> None:
+    """Count the request in the token's current minute; RateLimited above the limit.
+
+    A fixed one-minute window in Postgres: every API process sees the same count,
+    without Redis. Old windows of the token are removed on the way.
+    """
+    from app.db.models import ApiTokenUsage
+
+    limit = api_token_rate_limit()
+    if limit <= 0:
+        return
+    window = now.replace(second=0, microsecond=0)
+    db.execute(
+        delete(ApiTokenUsage).where(
+            ApiTokenUsage.token_id == token_id, ApiTokenUsage.window_start < window
+        )
+    )
+    count = db.scalar(
+        insert(ApiTokenUsage)
+        .values(token_id=token_id, window_start=window, count=1)
+        .on_conflict_do_update(
+            index_elements=[ApiTokenUsage.token_id, ApiTokenUsage.window_start],
+            set_={"count": ApiTokenUsage.count + 1},
+        )
+        .returning(ApiTokenUsage.count)
+    )
+    if count is not None and count > limit:
+        db.commit()
+        retry_after = 60 - now.second
+        raise RateLimited(max(retry_after, 1))
 
 
 def _check_api_token(db: Session, user: CurrentUser) -> CurrentUser:
@@ -243,9 +295,10 @@ def _check_api_token(db: Session, user: CurrentUser) -> CurrentUser:
     now = datetime.now(UTC)
     if token.expires_at <= now:
         raise TokenError("token_expired", "This API token has expired.")
+    _count_request(db, token.id, now)
     if token.last_used_at is None or now - token.last_used_at >= LAST_USED_PRECISION:
         token.last_used_at = now
-        db.commit()
+    db.commit()
     # Check runs and the security log show the token's name instead of the
     # technical name of its Keycloak service account.
     return replace(
@@ -271,6 +324,16 @@ def get_current_user(
         return user
     except TokenError as exc:
         raise _unauthorized(exc.code, exc.message) from exc
+    except RateLimited as exc:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=error_body(
+                "rate_limited",
+                "Too many requests with this API token. "
+                f"Please wait {exc.retry_after} seconds.",
+            )["detail"],
+            headers={"Retry-After": str(exc.retry_after)},
+        ) from exc
     except AuthUnavailable as exc:
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,

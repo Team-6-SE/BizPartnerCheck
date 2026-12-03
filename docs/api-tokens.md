@@ -103,7 +103,7 @@ A platform admin can only delete an organisation whose API tokens are all revoke
 (`409 organization_has_api_tokens`), so no Keycloak client is left behind. The rows of the
 revoked tokens are deleted with the organisation.
 
-## Not in this story
+## Using a token
 
-Starting checks and fetching results for ERP software with idempotency keys and a request
-limit per token is **SCRUM-54 (S7.2)**.
+Starting checks and fetching results, with idempotency keys and a request limit per
+token, is described in [check-api.md](check-api.md) (SCRUM-54, S7.2).

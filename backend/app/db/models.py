@@ -254,6 +254,47 @@ class ApiToken(Base):
     revoked_by_email: Mapped[str | None] = mapped_column(String(320))
 
 
+class ApiIdempotencyKey(Base):
+    """An Idempotency-Key the Check API has seen (SCRUM-54).
+
+    The same key of an organisation always gives the same check run; a key reused for
+    a different request is refused. See docs/check-api.md.
+    """
+
+    __tablename__ = "api_idempotency_keys"
+    __table_args__ = (
+        UniqueConstraint("organization_id", "key", name="uq_api_idempotency_keys_key"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("organizations.id"), nullable=False
+    )
+    key: Mapped[str] = mapped_column(String(255), nullable=False)
+    # SHA-256 of the request body, to notice a key reused for another request.
+    request_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    run_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("check_runs.id"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class ApiTokenUsage(Base):
+    """Requests of an API token per minute, for the request limit (SCRUM-54)."""
+
+    __tablename__ = "api_token_usage"
+
+    token_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("api_tokens.id", ondelete="CASCADE"), primary_key=True
+    )
+    window_start: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), primary_key=True
+    )
+    count: Mapped[int] = mapped_column(nullable=False, default=0)
+
+
 class SecurityEvent(Base):
     """Security log: sign-ins, failed sign-ins, user and role changes, tokens, exports.
 

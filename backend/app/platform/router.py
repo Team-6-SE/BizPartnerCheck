@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import PlatformAdmin
 from app.db.models import (
+    ApiIdempotencyKey,
     ApiToken,
     CheckResult,
     CheckRun,
@@ -176,6 +177,11 @@ def delete_organization(
     db.execute(text("SET LOCAL bizpartnercheck.allow_evidence_delete = 'on'"))
     db.execute(
         delete(EvidenceRecord).where(EvidenceRecord.organization_id == organization_id)
+    )
+    db.execute(
+        delete(ApiIdempotencyKey).where(
+            ApiIdempotencyKey.organization_id == organization_id
+        )
     )
     db.execute(delete(CheckRun).where(CheckRun.organization_id == organization_id))
     db.execute(delete(Partner).where(Partner.organization_id == organization_id))
