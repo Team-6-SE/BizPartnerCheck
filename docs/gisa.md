@@ -29,7 +29,9 @@ Request format as in the ministry's SoapUI examples: namespace `http://gisa.wien
 
 GISA is searched by FN, so partners without an FN (foreign companies, sole traders without register entry) get
 `NOT_APPLICABLE` in a check run and `409 no_register_number` for the single check. A search by name would
-find other companies with similar names, so we do not do it.
+find other companies with similar names, so we do not do it (finding the right company by name is done in the
+Firmenbuch, where the user chooses the match: [register-search.md](register-search.md)). Which licences a job
+needs and whether the partner holds them: [required-licences.md](required-licences.md).
 
 Limits from the spec: `GetGewerbeV2` 200 calls per key per minute; content errors ("not found") come as a
 `Meldung` (Code, Beschreibung, Meldungsart) with HTTP 200, transport errors as HTTP 4xx/5xx.

@@ -52,11 +52,70 @@ export type CheckRun = {
   previous_run_id: string | null
   /** Sources whose status changed since that run; empty while running. */
   changes: RunChange[]
+  /** Trades the job needs, chosen at the start (S4.7); empty if none were chosen. */
+  required_trades?: string[]
+  /** Held / missing / unknown for each required trade, from the GISA result. */
+  required_licences?: RequiredLicence[]
+}
+
+/** One required trade compared with the partner's GISA licences (S4.7). */
+export type RequiredLicence = {
+  trade: string
+  /** German name, e.g. "Baumeister". */
+  name: string
+  /** English label, e.g. "Master builder". */
+  label: string
+  state: 'held' | 'missing' | 'unknown'
+  /** Why, in one sentence. */
+  explanation: string
+  licences: { gisa_number: string | null; trade: string | null; state: string | null }[]
+}
+
+export type StartOptions = {
+  /** Trade ids from GET /trades. */
+  requiredTrades?: string[]
 }
 
 /** Start all checks of a partner. The backend answers at once (202); poll for the results. */
-export function startCheckRun(partnerId: string): Promise<CheckRun> {
-  return request<CheckRun>(`/partners/${encodeURIComponent(partnerId)}/runs`, { method: 'POST' })
+export function startCheckRun(partnerId: string, options: StartOptions = {}): Promise<CheckRun> {
+  const trades = options.requiredTrades ?? []
+  return request<CheckRun>(`/partners/${encodeURIComponent(partnerId)}/runs`, {
+    method: 'POST',
+    ...(trades.length ? { body: JSON.stringify({ required_trades: trades }) } : {}),
+  })
+}
+
+export type NewCheck = {
+  vatNumber?: string
+  companyRegisterNumber?: string
+  companyName?: string
+  requiredTrades?: string[]
+}
+
+/** The answer of the Check API (POST /checks): the partner is found or added, the run started. */
+export type StartedCheck = {
+  check_id: string
+  partner_id: string
+  status: CheckRunStatus
+  /** True when this request added the partner. */
+  partner_created: boolean
+  run: CheckRun
+}
+
+/**
+ * Check a partner by its numbers (S7.2 Check API): a known partner of the organisation is
+ * found by its VAT or company register number, a new one is added, then all checks start.
+ */
+export function startCheck({ vatNumber, companyRegisterNumber, companyName, requiredTrades }: NewCheck): Promise<StartedCheck> {
+  return request<StartedCheck>('/checks', {
+    method: 'POST',
+    body: JSON.stringify({
+      vat_number: vatNumber || null,
+      company_register_number: companyRegisterNumber || null,
+      company_name: companyName || null,
+      required_trades: requiredTrades ?? [],
+    }),
+  })
 }
 
 export function getCheckRun(runId: string): Promise<CheckRun> {

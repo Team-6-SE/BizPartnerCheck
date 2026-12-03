@@ -9,6 +9,7 @@ import { Disclaimer, NotCheckedSource, OverallBanner, SourceExplanation } from '
 import { DISCLAIMER } from '@/lib/overall-result'
 import { PageHeader } from '@/components/page-header'
 import { ReportDownload } from '@/components/report-download'
+import { RequiredLicences } from '@/components/required-licences'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -30,13 +31,14 @@ export function CheckResultPage() {
   const [starting, setStarting] = useState(false)
   const [startError, setStartError] = useState('')
 
-  async function checkAgain(partnerId: string) {
+  async function checkAgain(partnerId: string, requiredTrades: string[] = []) {
     if (starting) return
     setStarting(true)
     setStartError('')
     try {
       // A new run: this one stays as it is in the history.
-      const next = await startCheckRun(partnerId)
+      // With the same required licences as this run (S4.7).
+      const next = await startCheckRun(partnerId, { requiredTrades })
       navigate(`/checks/${next.id}`, { viewTransition: true })
     } catch (err) {
       setStartError(
@@ -102,7 +104,7 @@ export function CheckResultPage() {
                 Back to partner
               </Button>
               {mayCheck && run.status !== 'running' && partner && !partner.is_archived && (
-                <Button disabled={starting} onClick={() => checkAgain(run.partner_id)}>
+                <Button disabled={starting} onClick={() => checkAgain(run.partner_id, run.required_trades)}>
                   {starting ? <Spinner data-icon="inline-start" /> : <SearchCheckIcon data-icon="inline-start" />}
                   {starting ? 'Starting…' : 'Check again'}
                 </Button>
@@ -149,6 +151,15 @@ export function CheckResultPage() {
               The sources are still being asked. The overall result appears when every source has answered.
             </p>
           )}
+
+          <RequiredLicences
+            items={run.required_licences ?? []}
+            waiting={
+              run.status === 'running' &&
+              run.sources.includes('GISA') &&
+              !run.results.some((result) => result.source.toUpperCase() === 'GISA')
+            }
+          />
 
           <section aria-labelledby="sources-title" className="flex flex-col gap-3">
             <h2 id="sources-title" className="font-heading text-lg font-semibold">

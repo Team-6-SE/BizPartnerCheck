@@ -134,6 +134,9 @@ class CheckRun(Base):
         DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
     )
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Trades the job needs, chosen when starting (S4.7), e.g. ["baumeister"]; compared
+    # with the GISA licences when the run is read (app/checks/licences.py). NULL: none.
+    required_trades: Mapped[list[str] | None] = mapped_column(JSONB)
 
 
 class CheckResult(Base):

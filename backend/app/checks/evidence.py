@@ -15,6 +15,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.checks.licences import compare_run
 from app.checks.overall import DISCLAIMER, overall_result, sources_left_out
 from app.db.models import CheckResult, CheckRun, EvidenceRecord, Organization, Partner
 
@@ -45,7 +46,7 @@ def run_data(db: Session, run_id: uuid.UUID) -> dict[str, Any]:
     results = db.scalars(select(CheckResult).where(CheckResult.run_id == run_id)).all()
     order = {source: index for index, source in enumerate(run.sources)}
     results = sorted(results, key=lambda r: order.get(r.source, len(order)))
-    return {
+    data: dict[str, Any] = {
         "run_id": str(run.id),
         "partner_id": str(run.partner_id),
         "status": run.status,
@@ -73,6 +74,10 @@ def run_data(db: Session, run_id: uuid.UUID) -> dict[str, Any]:
             for r in results
         ],
     }
+    # Only when chosen (S4.7), so records of runs without them stay as they were.
+    if run.required_trades:
+        data["required_trades"] = list(run.required_trades)
+    return data
 
 
 def record_evidence(
@@ -125,6 +130,12 @@ def record_evidence(
             "disclaimer": DISCLAIMER,
         },
     }
+    required = compare_run(
+        run, db.scalars(select(CheckResult).where(CheckResult.run_id == run.id)).all()
+    )
+    if required:
+        # What the screen showed (S4.7). Not compared by verify: the catalogue can change.
+        content["required_licences"] = [r.model_dump() for r in required]
     # Stored as text, not JSONB: the hash is over exactly these characters.
     record.content = canonical_json(content)
     record.content_hash = compute_hash(record.content)

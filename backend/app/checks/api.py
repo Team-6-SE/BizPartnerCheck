@@ -27,11 +27,14 @@ from app.checks.router import (
     DbSession,
     Dispatcher,
     OrganizationId,
+    RunOptions,
     RunRead,
     Sessions,
     get_check_run,
     start_check_run,
+    validated_trades,
 )
+from app.checks.licences import MAX_REQUIRED_TRADES
 from app.db.models import ApiIdempotencyKey, Partner
 from app.errors import api_error
 from app.partners.router import PartnerCreate, _validated_identifiers, create_partner
@@ -49,6 +52,8 @@ class CheckRequest(BaseModel):
     company_register_number: str | None = None
     # Used only when the partner is new.
     company_name: str | None = Field(default=None, max_length=255)
+    # Trades the job needs (ids from GET /api/v1/trades), compared with GISA (S4.7).
+    required_trades: list[str] = Field(default=[], max_length=MAX_REQUIRED_TRADES)
 
 
 class CheckLinks(BaseModel):
@@ -90,7 +95,15 @@ def _accepted(run: RunRead, partner_created: bool = False) -> CheckAccepted:
 
 
 def _request_hash(body: CheckRequest) -> str:
-    canonical = json.dumps(body.model_dump(mode="json"), sort_keys=True)
+    data = body.model_dump(mode="json")
+    # The same trades in another order (or twice) are the same request.
+    trades = sorted(set(data["required_trades"]))
+    if trades:
+        data["required_trades"] = trades
+    else:
+        # Left out when empty, so keys stored before S4.7 still match their request.
+        del data["required_trades"]
+    canonical = json.dumps(data, sort_keys=True)
     return hashlib.sha256(canonical.encode()).hexdigest()
 
 
@@ -220,6 +233,8 @@ def start_check(
     Poll GET /checks/{check_id} until the status is "complete" or "incomplete".
     """
     key = idempotency_key.strip() if idempotency_key else None
+    # Before the partner is looked up: an unknown trade must not leave a new partner.
+    validated_trades(body.required_trades)
     hash_ = _request_hash(body)
     if key:
         stored = _stored_key(db, organization_id, key)
@@ -237,6 +252,7 @@ def start_check(
         adapters,
         sessions,
         dispatch,
+        RunOptions(required_trades=body.required_trades),
     )
     if key:
         db.add(
