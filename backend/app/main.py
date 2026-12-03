@@ -10,6 +10,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.adapters import bmf, firmenbuch, gisa, hfu, vies
+from app.api_tokens.router import router as api_tokens_router
 from app.adapters.fake import check_adapter_settings
 from app.auth import AuthenticatedUser, get_current_user, require_business_role
 from app.bmf.background import bmf_import_schedule
@@ -140,6 +141,7 @@ api.include_router(runs_router, dependencies=[Depends(require_business_role)])
 api.include_router(history_router, dependencies=[Depends(require_business_role)])
 api.include_router(reports_router, dependencies=[Depends(require_business_role)])
 api.include_router(users_router)
+api.include_router(api_tokens_router)
 api.include_router(platform_admin_router)
 
 

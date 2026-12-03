@@ -127,6 +127,7 @@ lost: admin console → Users → `admin@bizpartnercheck.local` → Credentials 
 - How sign-in works and which settings exist: [docs/authentication.md](docs/authentication.md)
 - Second factor, roles and the security log: [docs/security-log.md](docs/security-log.md)
 - Organisation user management and Keycloak role setup: [docs/user-management.md](docs/user-management.md)
+- API tokens for ERP software: create, revoke, Keycloak setup: [docs/api-tokens.md](docs/api-tokens.md)
 - How external sources are connected (result format, time limits, fake sources): [docs/source-adapters.md](docs/source-adapters.md)
 - BMF fake-company list: import, matching and the 24-hour warning: [docs/bmf.md](docs/bmf.md)
 - Firmenbuch check: API key, statuses, stored data and what to verify: [docs/firmenbuch.md](docs/firmenbuch.md)
