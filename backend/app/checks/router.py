@@ -40,7 +40,13 @@ from app.checks.licences import (
     unknown_trades,
 )
 from app.checks.executor import SessionFactory, get_session_factory
-from app.checks.overall import DISCLAIMER, Level, overall_result, sources_left_out
+from app.checks.overall import (
+    DISCLAIMER,
+    Level,
+    overall_result,
+    register_sources_apply,
+    sources_left_out,
+)
 from app.checks.queue import RunDispatcher, get_run_dispatcher
 from app.checks.runs import (
     RUNNING,
@@ -184,7 +190,12 @@ class RunRead(BaseModel):
             overall=OverallRead.from_run(
                 run,
                 results,
-                has_register_number=bool(partner and partner.company_register_number),
+                has_register_number=bool(
+                    partner
+                    and register_sources_apply(
+                        partner.vat_number, partner.company_register_number
+                    )
+                ),
             ),
             previous_run_id=previous[0].id if previous else None,
             changes=_changes(results, previous[1]) if previous else [],

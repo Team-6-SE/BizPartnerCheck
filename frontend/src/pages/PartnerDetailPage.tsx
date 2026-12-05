@@ -14,6 +14,10 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { sourceName } from '@/lib/check-results'
+import { isForeign, vatCountry } from '@/lib/countries'
+
+// Shown before the first run, for a partner from another EU country (S5.4).
+const ONLY_AUSTRIAN = 'Only for Austrian companies, does not apply to this partner.'
 
 const dateFormat = new Intl.DateTimeFormat(undefined, {
   dateStyle: 'medium',
@@ -169,6 +173,14 @@ export function PartnerDetailPage() {
             <Detail label="VAT number" mono>
               {partner.vat_number || 'Not provided'}
             </Detail>
+            <Detail label="Country">
+              {vatCountry(partner.vat_number) ?? (partner.company_register_number ? 'Austria (AT)' : 'Not known')}
+              {isForeign(partner.vat_number) && (
+                <span className="block text-xs font-normal text-muted-foreground">
+                  Only VIES and the BMF list apply. The Austrian registers (HFU, Firmenbuch, GISA) do not.
+                </span>
+              )}
+            </Detail>
             <Detail label="Company register number" mono>
               {partner.company_register_number ? `FN ${partner.company_register_number}` : 'Not provided'}
             </Detail>
@@ -272,7 +284,11 @@ export function PartnerDetailPage() {
               </>
             ) : (
               <p className="text-sm text-muted-foreground">
-                {partner.vat_number ? 'Not checked yet.' : 'No VAT number, HFU does not apply.'}
+                {isForeign(partner.vat_number)
+                  ? ONLY_AUSTRIAN
+                  : partner.vat_number
+                    ? 'Not checked yet.'
+                    : 'No VAT number, HFU does not apply.'}
               </p>
             )}
           </section>
@@ -287,9 +303,11 @@ export function PartnerDetailPage() {
               </>
             ) : (
               <p className="text-sm text-muted-foreground">
-                {partner.company_register_number
-                  ? 'Not checked yet.'
-                  : 'No company register number, the Firmenbuch does not apply.'}
+                {isForeign(partner.vat_number)
+                  ? ONLY_AUSTRIAN
+                  : partner.company_register_number
+                    ? 'Not checked yet.'
+                    : 'No company register number, the Firmenbuch does not apply.'}
               </p>
             )}
           </section>
@@ -304,9 +322,11 @@ export function PartnerDetailPage() {
               </>
             ) : (
               <p className="text-sm text-muted-foreground">
-                {partner.company_register_number
-                  ? 'Not checked yet.'
-                  : 'No company register number, GISA does not apply.'}
+                {isForeign(partner.vat_number)
+                  ? ONLY_AUSTRIAN
+                  : partner.company_register_number
+                    ? 'Not checked yet.'
+                    : 'No company register number, GISA does not apply.'}
               </p>
             )}
           </section>

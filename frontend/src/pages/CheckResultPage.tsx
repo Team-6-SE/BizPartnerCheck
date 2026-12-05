@@ -6,6 +6,7 @@ import { getCheckRun, startCheckRun, waitForCheckRun, type CheckRun } from '@/ap
 import { ApiError, getPartner, type Partner } from '@/api/partners'
 import { canStartChecks, useRoles } from '@/auth/roles'
 import { Disclaimer, NotCheckedSource, OverallBanner, SourceExplanation } from '@/components/overall-result'
+import { vatCountry } from '@/lib/countries'
 import { DISCLAIMER } from '@/lib/overall-result'
 import { PageHeader } from '@/components/page-header'
 import { ReportDownload } from '@/components/report-download'
@@ -77,6 +78,8 @@ export function CheckResultPage() {
   const partnerName = partner
     ? partner.company_name || partner.vat_number || `FN ${partner.company_register_number ?? ''}`
     : null
+  // The partner's country from the VAT prefix (S5.4), e.g. "Germany (DE)".
+  const country = vatCountry(partner?.vat_number)
 
   return (
     <div className="flex flex-col gap-6">
@@ -84,7 +87,7 @@ export function CheckResultPage() {
         title="Check Result"
         description={
           run
-            ? `${partnerName ?? 'Partner'} · checked ${dateFormat.format(new Date(run.started_at))}`
+            ? `${partnerName ?? 'Partner'}${country ? ` · ${country}` : ''} · checked ${dateFormat.format(new Date(run.started_at))}`
             : 'Overall result and the explained result of every check.'
         }
         actions={

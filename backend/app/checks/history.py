@@ -29,6 +29,7 @@ from app.checks.overall import (
     Level,
     Rules,
     overall_result,
+    register_sources_apply,
     sources_left_out,
 )
 from app.checks.runs import RUNNING
@@ -314,7 +315,10 @@ def _item(run: CheckRun, partner: Partner, statuses: dict[str, str]) -> HistoryI
             run.sources,
             statuses,
             not_checked=sources_left_out(
-                run.sources, bool(partner.company_register_number)
+                run.sources,
+                register_sources_apply(
+                    partner.vat_number, partner.company_register_number
+                ),
             ),
         )
         level, summary = result.level, result.summary

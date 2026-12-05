@@ -179,7 +179,8 @@ def test_run_asks_firmenbuch_and_gisa_when_both_are_set_up(
 def test_run_for_partner_without_register_number_is_not_applicable(
     client: TestClient, fake_gisa
 ) -> None:
-    partner = add_partner(client, vat_number="DE123456789")
+    # An Austrian partner without FN (a foreign one gets its own reason, S5.4).
+    partner = add_partner(client, vat_number="ATU12345678")
 
     started = client.post(f"/api/v1/partners/{partner['id']}/runs").json()
     run = client.get(f"/api/v1/runs/{started['id']}").json()

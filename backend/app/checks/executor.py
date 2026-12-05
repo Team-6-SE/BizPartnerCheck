@@ -30,9 +30,11 @@ from app.adapters.base import (
     SourceAdapter,
     SourceResult,
 )
+from app.checks.overall import source_name
 from app.checks.runs import RUNNING, finish_run, record_result
 from app.db.models import CheckResult, CheckRun, Organization, Partner
 from app.db.session import SessionLocal
+from app.partners.vat import COUNTRY_NAMES, is_foreign, vat_country
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +45,9 @@ DEFAULT_DEADLINE_SECONDS = 30.0
 NEEDS_VAT_NUMBER = frozenset({vies.SOURCE, hfu.SOURCE})
 # Sources that identify the partner by its company register number (FN) only.
 NEEDS_REGISTER_NUMBER = frozenset({firmenbuch.SOURCE, gisa.SOURCE})
+# Austrian registers: for a partner from another EU country only VIES (and the BMF list,
+# which is compared locally by VAT number and name) apply (S5.4).
+AUSTRIAN_ONLY = frozenset({hfu.SOURCE, firmenbuch.SOURCE, gisa.SOURCE})
 # BMF also compares the company name, so it waits for the name VIES returns in the
 # same run (a new partner has no earlier VIES name).
 WAITS_FOR = {bmf.SOURCE: vies.SOURCE}
@@ -178,6 +183,8 @@ def ask_all(
             adapter = by_source[source]
             if adapter is None:
                 done(source, _error(source, "This source is not available."))
+            elif source in AUSTRIAN_ONLY and is_foreign(subject.vat_number):
+                done(source, _not_austrian(source, subject.vat_number))
             elif source in NEEDS_VAT_NUMBER and not subject.vat_number:
                 done(source, _not_applicable(source, "VAT number"))
             elif source in NEEDS_REGISTER_NUMBER and not subject.register_number:
@@ -290,6 +297,22 @@ def _error(source: str, explanation: str, raw: dict | None = None) -> SourceResu
         retrieved_at=datetime.now(UTC),
         data_as_of=None,
         raw=raw or {"error": "RUN_FAILED"},
+    )
+
+
+def _not_austrian(source: str, vat_number: str | None) -> SourceResult:
+    country = vat_country(vat_number)
+    name = COUNTRY_NAMES.get(country or "", country)
+    return SourceResult(
+        source=source,
+        status=CheckStatus.NOT_APPLICABLE,
+        explanation=(
+            f"Only for Austrian companies. The partner's VAT number is from {name}, "
+            f"so {source_name(source)} does not apply."
+        ),
+        retrieved_at=datetime.now(UTC),
+        data_as_of=None,
+        raw={"notApplicable": "not an Austrian company", "country": country},
     )
 
 

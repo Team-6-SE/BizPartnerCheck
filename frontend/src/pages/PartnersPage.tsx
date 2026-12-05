@@ -34,6 +34,7 @@ import {
   sourceName,
   statusLabel,
 } from '@/lib/check-results'
+import { isForeign, vatCountry } from '@/lib/countries'
 import { LEVEL_TITLES, latestOverallOf } from '@/lib/overall-result'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -671,6 +672,12 @@ export function PartnersPage() {
                           {partner.vat_number && (
                             <div className="font-mono tracking-wide">{partner.vat_number}</div>
                           )}
+                          {partner.vat_number && (
+                            <div className="text-xs text-muted-foreground">
+                              <span className="sr-only">Country </span>
+                              {vatCountry(partner.vat_number)}
+                            </div>
+                          )}
                           {partner.company_register_number && (
                             <div
                               className={
@@ -832,6 +839,8 @@ export function PartnersPage() {
                               />
                               <ChangedSince changes={changed} source="HFU" />
                             </>
+                          ) : isForeign(partner.vat_number) ? (
+                            <span className="text-muted-foreground">Only for Austrian companies</span>
                           ) : partner.vat_number ? (
                             <span className="text-muted-foreground">Not checked yet</span>
                           ) : (
@@ -850,6 +859,8 @@ export function PartnersPage() {
                               />
                               <ChangedSince changes={changed} source="FIRMENBUCH" />
                             </>
+                          ) : isForeign(partner.vat_number) ? (
+                            <span className="text-muted-foreground">Only for Austrian companies</span>
                           ) : partner.company_register_number ? (
                             <span className="text-muted-foreground">Not checked yet</span>
                           ) : (
@@ -868,6 +879,8 @@ export function PartnersPage() {
                               />
                               <ChangedSince changes={changed} source="GISA" />
                             </>
+                          ) : isForeign(partner.vat_number) ? (
+                            <span className="text-muted-foreground">Only for Austrian companies</span>
                           ) : partner.company_register_number ? (
                             <span className="text-muted-foreground">Not checked yet</span>
                           ) : (
@@ -940,7 +953,12 @@ function CheckButton({
   if (partner.is_archived) return null
   // Every partner can be checked against the BMF list; VIES and the HFU list only with a VAT
   // number, the Firmenbuch and GISA only with a company register number (and once set up).
-  const sources = partner.vat_number ? 'in VIES, the BMF list and the HFU list' : 'in the BMF list'
+  // Partners from other EU countries: only VIES and the BMF list (S5.4).
+  const sources = isForeign(partner.vat_number)
+    ? 'in VIES and the BMF list'
+    : partner.vat_number
+      ? 'in VIES, the BMF list and the HFU list'
+      : 'in the BMF list'
   return (
     <Button
       variant="outline"

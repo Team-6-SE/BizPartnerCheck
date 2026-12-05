@@ -199,7 +199,10 @@ def _why_unknown(gisa_status: str | None, gisa_in_run: bool) -> str:
             "GISA is not set up on this server, so the licences could not be checked."
         )
     if gisa_status == CheckStatus.NOT_APPLICABLE.value:
-        return "GISA is searched by the company register number, and this partner has none."
+        return (
+            "GISA does not apply to this partner: it covers Austrian companies with a "
+            "company register number."
+        )
     if gisa_status == CheckStatus.ERROR.value:
         return (
             "GISA could not be checked, so it is not known whether the licence is held."

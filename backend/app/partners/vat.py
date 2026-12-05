@@ -38,6 +38,37 @@ _NUMBER_PATTERNS: dict[str, str] = {
     "XI": r"\d{9}|\d{12}|GD\d{3}|HA\d{3}",
 }
 
+COUNTRY_NAMES: dict[str, str] = {
+    "AT": "Austria",
+    "BE": "Belgium",
+    "BG": "Bulgaria",
+    "CY": "Cyprus",
+    "CZ": "Czechia",
+    "DE": "Germany",
+    "DK": "Denmark",
+    "EE": "Estonia",
+    "EL": "Greece",
+    "ES": "Spain",
+    "FI": "Finland",
+    "FR": "France",
+    "HR": "Croatia",
+    "HU": "Hungary",
+    "IE": "Ireland",
+    "IT": "Italy",
+    "LT": "Lithuania",
+    "LU": "Luxembourg",
+    "LV": "Latvia",
+    "MT": "Malta",
+    "NL": "Netherlands",
+    "PL": "Poland",
+    "PT": "Portugal",
+    "RO": "Romania",
+    "SE": "Sweden",
+    "SI": "Slovenia",
+    "SK": "Slovakia",
+    "XI": "Northern Ireland",
+}
+
 EXAMPLE = "ATU12345678"
 # The longest EU VAT number (country code included) has 14 characters.
 MAX_LENGTH = 14
@@ -76,3 +107,18 @@ def validate_vat_number(raw: str) -> str:
             f"Expected country code + number, e.g. {EXAMPLE}."
         )
     return vat
+
+
+def vat_country(vat_number: str | None) -> str | None:
+    """The country code of a stored VAT number: 'DEU…' -> 'DE'. None without one."""
+    return vat_number[:2] if vat_number else None
+
+
+def is_foreign(vat_number: str | None) -> bool:
+    """A partner from another EU country (S5.4): its VAT number is not Austrian.
+
+    Partners without a VAT number count as Austrian: they were added by their Austrian
+    company register number.
+    """
+    country = vat_country(vat_number)
+    return country is not None and country != "AT"

@@ -16,7 +16,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.checks.licences import compare_run
-from app.checks.overall import DISCLAIMER, overall_result, sources_left_out
+from app.checks.overall import (
+    DISCLAIMER,
+    overall_result,
+    register_sources_apply,
+    sources_left_out,
+)
 from app.db.models import CheckResult, CheckRun, EvidenceRecord, Organization, Partner
 
 HASH_ALGORITHM = "sha256"
@@ -92,7 +97,8 @@ def record_evidence(
         data["sources"],
         {r["source"]: r["status"] for r in data["results"]},
         not_checked=sources_left_out(
-            data["sources"], bool(partner.company_register_number)
+            data["sources"],
+            register_sources_apply(partner.vat_number, partner.company_register_number),
         ),
     )
 
