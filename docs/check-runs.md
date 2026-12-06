@@ -52,6 +52,15 @@ A finished run also has `overall`: GREEN, YELLOW or RED with the reasons (S5.2,
 
 - Sources that need a VAT number (VIES, HFU) give `NOT_APPLICABLE` for partners without one, the Firmenbuch
   and GISA for partners without a company register number.
+- **Partners from other EU countries (S5.4):** a partner whose VAT number does not start with `AT` gets VIES and
+  the BMF list. The Austrian registers (HFU, Firmenbuch, GISA) are not asked and give `NOT_APPLICABLE` with the
+  reason "Only for Austrian companies. The partner's VAT number is from Germany, so the HFU list does not apply."
+  This is decided in one place, `ask_all` in `app/checks/executor.py` (`AUSTRIAN_ONLY`), not in the adapters.
+  `NOT_APPLICABLE` counts as answered (the run stays `complete`) and as GREEN in the overall result. The web app
+  shows the country from the VAT prefix, e.g. "Germany (DE)".
+- The BMF list stays part of the run for foreign partners: it is compared locally (no request to the BMF), and a
+  foreign company can only match by its own VAT number or name, so it cannot give a false finding. To leave it out
+  as well, add `bmf.SOURCE` to `AUSTRIAN_ONLY`.
 - The Firmenbuch and GISA are part of a run only when their API key (or a fake) is set: `run_sources()` in
   `app/checks/router.py`, details in [firmenbuch.md](firmenbuch.md) and [gisa.md](gisa.md).
 - A source that is still asking when the time limit is over (`CHECK_RUN_DEADLINE_SECONDS`,

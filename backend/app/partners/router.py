@@ -32,7 +32,12 @@ from app.partners.vat import (
 from app.tenancy import get_current_organization_id
 from app.platform.status import require_active_organization
 from app.db.models import CheckResult, CheckRun, Organization, Partner
-from app.checks.overall import Level, overall_result, sources_left_out
+from app.checks.overall import (
+    Level,
+    overall_result,
+    register_sources_apply,
+    sources_left_out,
+)
 from app.checks.runs import RUNNING
 
 router = APIRouter(prefix="/partners", tags=["partners"])
@@ -550,7 +555,10 @@ def _latest_overall(
             run.sources,
             statuses[run.id],
             not_checked=sources_left_out(
-                run.sources, bool(partner.company_register_number)
+                run.sources,
+                register_sources_apply(
+                    partner.vat_number, partner.company_register_number
+                ),
             ),
         )
         overall[run.partner_id] = LatestOverallRead(

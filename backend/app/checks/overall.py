@@ -140,10 +140,25 @@ class OverallResult:
 OPTIONAL_REGISTER_SOURCES = ("FIRMENBUCH", "GISA")
 
 
+def register_sources_apply(
+    vat_number: str | None, company_register_number: str | None
+) -> bool:
+    """The Firmenbuch and GISA apply to Austrian partners with a company register number.
+
+    A partner from another EU country (VAT number not starting with AT) is never asked
+    there, even if it has a register number (S5.4).
+    """
+    foreign = bool(vat_number) and not vat_number.upper().startswith("AT")
+    return bool(company_register_number) and not foreign
+
+
 def sources_left_out(
     run_sources: Iterable[str], has_register_number: bool
 ) -> tuple[str, ...]:
-    """Register sources that apply to the partner but were not part of the run."""
+    """Register sources that apply to the partner but were not part of the run.
+
+    has_register_number: whether the register sources apply (register_sources_apply).
+    """
     if not has_register_number:
         return ()
     asked = {source.upper() for source in run_sources}

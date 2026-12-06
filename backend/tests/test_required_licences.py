@@ -146,7 +146,7 @@ def test_no_licence_at_all_is_missing() -> None:
     ("status", "in_run", "text"),
     [
         (CheckStatus.ERROR.value, True, "GISA could not be checked"),
-        (CheckStatus.NOT_APPLICABLE.value, True, "has none"),
+        (CheckStatus.NOT_APPLICABLE.value, True, "does not apply"),
         (None, False, "not set up"),
     ],
 )
