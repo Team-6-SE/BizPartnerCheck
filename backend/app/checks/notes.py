@@ -14,7 +14,7 @@ Details: docs/check-notes.md
 import uuid
 from datetime import datetime
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request, status
 from pydantic import BaseModel, Field
@@ -22,6 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth import AuthenticatedUser
+from app.checks.evidence import utc
 from app.checks.runs import EMAIL_LENGTH, NAME_LENGTH, RUNNING
 from app.db.models import CheckNote, CheckRun, Partner
 from app.db.session import get_db
@@ -102,6 +103,24 @@ def notes_of(db: Session, run_id: uuid.UUID) -> list[CheckNote]:
             .order_by(CheckNote.created_at, CheckNote.id)
         )
     )
+
+
+def notes_for_report(db: Session, run_id: uuid.UUID) -> list[dict[str, Any]]:
+    """The notes of a run as the PDF report and the export print them."""
+    return [
+        {
+            "decision": note.decision,
+            "text": note.text,
+            "author": {
+                "type": note.author_type,
+                "id": note.author_id,
+                "name": note.author_name,
+                "email": note.author_email,
+            },
+            "created_at": utc(note.created_at),
+        }
+        for note in notes_of(db, run_id)
+    ]
 
 
 @router.get("/runs/{run_id}/notes", response_model=list[NoteRead])

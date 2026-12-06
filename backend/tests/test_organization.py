@@ -28,6 +28,7 @@ def test_every_user_can_read_the_organization(client: TestClient) -> None:
         "id": str(TEST_ORGANIZATION_ID),
         "name": "Test organization",
         "vat_number": None,
+        "retention_years": 7,
     }
 
 
