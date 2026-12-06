@@ -16,16 +16,17 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth import AuthenticatedUser
 from app.checks.runs import EMAIL_LENGTH, NAME_LENGTH, RUNNING
-from app.db.models import CheckNote, CheckRun
+from app.db.models import CheckNote, CheckRun, Partner
 from app.db.session import get_db
 from app.errors import api_error
+from app.security.events import EventType, record_event
 from app.tenancy import get_current_organization_id
 
 router = APIRouter(tags=["check notes"])
@@ -121,6 +122,7 @@ def list_notes(
 def add_note(
     run_id: uuid.UUID,
     body: NoteCreate,
+    request: Request,
     db: DbSession,
     organization_id: OrganizationId,
     user: AuthenticatedUser,
@@ -153,6 +155,30 @@ def add_note(
         author_email=(user.email or "")[:EMAIL_LENGTH] or None,
     )
     db.add(note)
+    db.flush()  # gives the note its ID
+    if note.decision:
+        # A decision is a security event (who approved or rejected which partner);
+        # in the same transaction as the note, like every app event.
+        partner = db.get(Partner, run.partner_id)
+        label = partner and (
+            partner.company_name
+            or partner.vat_number
+            or partner.company_register_number
+        )
+        word = {"APPROVED": "Approved", "REJECTED": "Rejected", "ON_HOLD": "On hold"}
+        record_event(
+            db,
+            organization_id=organization_id,
+            event_type=EventType.CHECK_DECISION,
+            actor=user,
+            summary=f'Decision "{word[note.decision]}" added to a check of {label or "a partner"}',
+            ip_address=request.client.host if request.client else None,
+            details={
+                "run_id": str(run.id),
+                "note_id": str(note.id),
+                "decision": note.decision,
+            },
+        )
     db.commit()
     db.refresh(note)
     return NoteRead.from_note(note)

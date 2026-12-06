@@ -18,6 +18,7 @@ export const SECURITY_EVENT_TYPES = {
   API_TOKEN_CREATED: 'API token created',
   API_TOKEN_REVOKED: 'API token revoked',
   DATA_EXPORTED: 'Data exported',
+  CHECK_DECISION: 'Check decision',
 } as const
 
 export type SecurityEventType = keyof typeof SECURITY_EVENT_TYPES

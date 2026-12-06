@@ -5,9 +5,11 @@ import io
 import pytest
 from fastapi.testclient import TestClient
 from pypdf import PdfReader
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.checks.runs import start_run
+from app.db.models import SecurityEvent
 from app.reports.pdf import time_text
 from tests.test_evidence_records import finished_run, make_partner
 
@@ -49,6 +51,37 @@ def test_add_and_list_a_decision_with_author_and_time(client: TestClient) -> Non
     assert note["created_at"]
     listed = client.get(f"/api/v1/runs/{run_id}/notes").json()
     assert listed == [note]
+
+
+def test_a_decision_is_in_the_security_log(client: TestClient, db: Session) -> None:
+    run_id = finished_run_id(client)
+
+    note = add_note(client, run_id, decision="REJECTED", text="BMF finding.").json()
+
+    events = db.scalars(
+        select(SecurityEvent).where(SecurityEvent.event_type == "CHECK_DECISION")
+    ).all()
+    assert len(events) == 1
+    assert events[0].actor_id == "user-1"
+    assert events[0].details["decision"] == "REJECTED"
+    assert events[0].details["run_id"] == run_id
+    assert events[0].details["note_id"] == note["id"]
+    assert 'Decision "Rejected"' in events[0].details["summary"]
+
+
+def test_a_plain_note_is_not_in_the_security_log(
+    client: TestClient, db: Session
+) -> None:
+    run_id = finished_run_id(client)
+
+    add_note(client, run_id, text="Called the partner.")
+
+    assert (
+        db.scalar(
+            select(SecurityEvent).where(SecurityEvent.event_type == "CHECK_DECISION")
+        )
+        is None
+    )
 
 
 def test_notes_are_listed_oldest_first(client: TestClient) -> None:
