@@ -284,6 +284,42 @@ class ApiIdempotencyKey(Base):
     )
 
 
+class CheckNote(Base):
+    """A note or decision on a finished check run (S6.4).
+
+    Kept apart from the evidence record: adding a note never changes the record or its
+    hash. Notes are only added, never changed or deleted (the API has no edit or delete).
+    """
+
+    __tablename__ = "check_notes"
+    __table_args__ = (
+        CheckConstraint(
+            "decision IS NULL OR decision IN ('APPROVED', 'REJECTED', 'ON_HOLD')",
+            name="ck_check_notes_decision",
+        ),
+        Index("ix_check_notes_run_created_at", "run_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("organizations.id"), nullable=False
+    )
+    run_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("check_runs.id"), nullable=False
+    )
+    # APPROVED, REJECTED, ON_HOLD, or empty for a plain note.
+    decision: Mapped[str | None] = mapped_column(String(20))
+    text: Mapped[str | None] = mapped_column(Text)
+    # From the token when the note is written: "user" or "api_token".
+    author_type: Mapped[str] = mapped_column(String(20), nullable=False, default="user")
+    author_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    author_name: Mapped[str | None] = mapped_column(String(255))
+    author_email: Mapped[str | None] = mapped_column(String(320))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
+    )
+
+
 class ApiTokenUsage(Base):
     """Requests of an API token per minute, for the request limit (SCRUM-54)."""
 

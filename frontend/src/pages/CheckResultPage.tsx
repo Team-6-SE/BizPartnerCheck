@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { getCheckRun, startCheckRun, waitForCheckRun, type CheckRun } from '@/api/check-runs'
 import { ApiError, getPartner, type Partner } from '@/api/partners'
 import { canStartChecks, useRoles } from '@/auth/roles'
+import { CheckNotes } from '@/components/check-notes'
 import { Disclaimer, NotCheckedSource, OverallBanner, SourceExplanation } from '@/components/overall-result'
 import { DISCLAIMER } from '@/lib/overall-result'
 import { PageHeader } from '@/components/page-header'
@@ -181,6 +182,9 @@ export function CheckResultPage() {
               {run.overall?.not_checked.map((source) => <NotCheckedSource key={source} source={source} />)}
             </ul>
           </section>
+
+          {/* Notes and decisions (S6.4): only on a finished run, next to its stored result. */}
+          {run.status !== 'running' && <CheckNotes runId={run.id} mayWrite={mayCheck} />}
 
           {/* Also while the sources are still being asked (T5.2.4: visible on every result). */}
           <Disclaimer text={run.overall?.disclaimer ?? DISCLAIMER} />

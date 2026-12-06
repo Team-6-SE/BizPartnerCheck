@@ -14,7 +14,8 @@ from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from app.auth import AuthenticatedUser
-from app.checks.evidence import compute_hash
+from app.checks.evidence import compute_hash, utc
+from app.checks.notes import notes_of
 from app.checks.router import get_evidence_record
 from app.db.session import get_db
 from app.errors import api_error
@@ -46,7 +47,23 @@ def download_report(
             "evidence_tampered",
             "The evidence record of this check run was changed, so no report can be made.",
         )
-    pdf = render_report(json.loads(record.content), record.content_hash, lang)
+    # Notes (S6.4) are printed in their own section; the hash stays the record's.
+    notes = [
+        {
+            "decision": note.decision,
+            "text": note.text,
+            "author": {
+                "id": note.author_id,
+                "name": note.author_name,
+                "email": note.author_email,
+            },
+            "created_at": utc(note.created_at),
+        }
+        for note in notes_of(db, run_id)
+    ]
+    pdf = render_report(
+        json.loads(record.content), record.content_hash, lang, notes=notes
+    )
 
     # Like the CSV export of the security log, a downloaded report is logged.
     record_event(
