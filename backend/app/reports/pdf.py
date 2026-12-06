@@ -48,6 +48,10 @@ TEXTS = {
         "integrity": "Integrity",
         "hash": "SHA-256 hash of the record",
         "hash_note": "Check it with GET /api/v1/runs/{run_id}/evidence/verify.",
+        "notes": "Notes and decisions",
+        "notes_info": (
+            "Added after the check. Notes are not part of the record and its hash."
+        ),
         "disclaimer": "Disclaimer",
         "user": "User",
         "page": "Page",
@@ -80,6 +84,11 @@ TEXTS = {
         "integrity": "Integrität",
         "hash": "SHA-256-Hash des Datensatzes",
         "hash_note": "Prüfen mit GET /api/v1/runs/{run_id}/evidence/verify.",
+        "notes": "Notizen und Entscheidungen",
+        "notes_info": (
+            "Nach der Prüfung ergänzt. Notizen sind nicht Teil des Datensatzes "
+            "und seines Hashs."
+        ),
         "disclaimer": "Haftungsausschluss",
         "user": "Benutzer",
         "page": "Seite",
@@ -95,6 +104,21 @@ STATUS_DE = {
     "incomplete": "unvollständig",
 }
 LEVEL_DE = {"GREEN": "Grün", "YELLOW": "Gelb", "RED": "Rot"}
+# Decisions on a check (S6.4); None is a plain note.
+DECISION = {
+    "en": {
+        "APPROVED": "Approved",
+        "REJECTED": "Rejected",
+        "ON_HOLD": "On hold",
+        None: "Note",
+    },
+    "de": {
+        "APPROVED": "Freigegeben",
+        "REJECTED": "Abgelehnt",
+        "ON_HOLD": "Zurückgestellt",
+        None: "Notiz",
+    },
+}
 # Required licences (S4.7): held / missing / unknown.
 LICENCE_STATE = {
     "en": {"held": "held", "missing": "MISSING", "unknown": "unknown"},
@@ -186,10 +210,24 @@ class Report(FPDF):
         self.multi_cell(0, 5, text, new_x="LMARGIN", new_y="NEXT")
 
 
+def note_heading(note: dict[str, Any], language: Language) -> str:
+    """'Approved · 28 Nov 2026, 18:00 UTC · Anna Muster (anna@example.com)'."""
+    decision = DECISION[language].get(note.get("decision"), note.get("decision"))
+    author = person_text(note["author"], language)
+    return f"{decision} · {time_text(note['created_at'], language)} · {author}"
+
+
 def render_report(
-    content: dict[str, Any], content_hash: str, language: Language
+    content: dict[str, Any],
+    content_hash: str,
+    language: Language,
+    notes: list[dict[str, Any]] | None = None,
 ) -> bytes:
-    """The PDF of one evidence record (its content and the stored hash)."""
+    """The PDF of one evidence record (its content and the stored hash).
+
+    notes (S6.4) are printed in their own section, marked as not part of the record:
+    each with decision, text, author ({"id", "name", "email"}) and created_at (UTC).
+    """
     pdf = Report(language)
     texts = pdf.texts
     pdf.add_page()
@@ -243,6 +281,21 @@ def render_report(
             pdf.multi_cell(
                 0, 5, f"{state}: {item['explanation']}", new_x="LMARGIN", new_y="NEXT"
             )
+            pdf.ln(1)
+
+    if notes:
+        pdf.heading("notes")
+        pdf.set_font("DejaVu", "", 8)
+        pdf.multi_cell(0, 4.6, texts["notes_info"], new_x="LMARGIN", new_y="NEXT")
+        pdf.ln(1)
+        for note in notes:
+            pdf.set_font("DejaVu", "B", 9)
+            pdf.multi_cell(
+                0, 5, note_heading(note, language), new_x="LMARGIN", new_y="NEXT"
+            )
+            if note.get("text"):
+                pdf.set_font("DejaVu", "", 9)
+                pdf.multi_cell(0, 5, note["text"], new_x="LMARGIN", new_y="NEXT")
             pdf.ln(1)
 
     pdf.heading("integrity")

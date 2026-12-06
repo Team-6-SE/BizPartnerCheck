@@ -17,6 +17,7 @@ from app.auth import PlatformAdmin
 from app.db.models import (
     ApiIdempotencyKey,
     ApiToken,
+    CheckNote,
     CheckResult,
     CheckRun,
     EvidenceRecord,
@@ -183,6 +184,8 @@ def delete_organization(
             ApiIdempotencyKey.organization_id == organization_id
         )
     )
+    # Notes (S6.4) point to the runs, so they go before the runs.
+    db.execute(delete(CheckNote).where(CheckNote.organization_id == organization_id))
     db.execute(delete(CheckRun).where(CheckRun.organization_id == organization_id))
     db.execute(delete(Partner).where(Partner.organization_id == organization_id))
     db.execute(delete(ApiToken).where(ApiToken.organization_id == organization_id))

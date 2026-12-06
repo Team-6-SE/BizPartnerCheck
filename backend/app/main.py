@@ -21,6 +21,7 @@ from app.checks.router import router as runs_router
 from app.checks.runs import close_stale_runs_at_startup
 from app.checks.history import router as history_router
 from app.checks.licences import router as trades_router
+from app.checks.notes import router as notes_router
 from app.db.session import SessionLocal
 from app.errors import error_body
 from app.organization.router import router as organization_router
@@ -147,6 +148,8 @@ api.include_router(
     register_search_router, dependencies=[Depends(require_business_role)]
 )
 api.include_router(history_router, dependencies=[Depends(require_business_role)])
+# Notes: everyone with a business role reads, reviewers cannot add (S6.4).
+api.include_router(notes_router, dependencies=[Depends(require_business_role)])
 api.include_router(reports_router, dependencies=[Depends(require_business_role)])
 api.include_router(users_router)
 api.include_router(api_tokens_router)

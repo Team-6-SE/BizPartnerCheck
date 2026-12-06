@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models import (
+    CheckNote,
     CheckResult,
     CheckRun,
     EvidenceRecord,
@@ -249,7 +250,15 @@ def test_delete_removes_evidence_and_keeps_platform_audit(
         hash_algorithm="sha256",
         content_hash="0" * 64,
     )
-    db.add_all([result, evidence])
+    note = CheckNote(
+        organization_id=org.id,
+        run_id=run.id,
+        decision="APPROVED",
+        text="Approved after the check.",
+        author_type="user",
+        author_id="user-1",
+    )
+    db.add_all([result, evidence, note])
     db.flush()
     app.dependency_overrides[get_directory] = lambda: FakeDirectory()
 
@@ -265,6 +274,7 @@ def test_delete_removes_evidence_and_keeps_platform_audit(
     assert db.get(Partner, partner.id) is None
     assert db.get(CheckResult, result.id) is None
     assert db.get(EvidenceRecord, evidence.id) is None
+    assert db.get(CheckNote, note.id) is None
     [event] = list(
         db.scalars(
             select(SecurityEvent).where(
