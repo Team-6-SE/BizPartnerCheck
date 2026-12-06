@@ -26,6 +26,7 @@ from app.db.models import (
     ApiToken,
     BmfImport,
     BmfListEntry,
+    CheckNote,
     CheckResult,
     CheckRun,
     EvidenceRecord,
@@ -272,6 +273,7 @@ def db(database_ready: None) -> Iterator[Session]:
     session.execute(delete(EvidenceRecord))
     session.execute(text("SET LOCAL bizpartnercheck.allow_evidence_delete = 'off'"))
     session.execute(delete(ApiIdempotencyKey))
+    session.execute(delete(CheckNote))
     session.execute(delete(CheckResult))
     session.execute(delete(CheckRun))
     session.execute(delete(Partner))
