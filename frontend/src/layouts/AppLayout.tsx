@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/breadcrumb'
 import { Separator } from '@/components/ui/separator'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
+import { useTranslation } from 'react-i18next'
 
 /** Loads every page in the background, so moving between pages never waits for a download. */
 function usePreloadPages() {
@@ -40,9 +41,10 @@ function usePreloadPages() {
 
 export function AppLayout() {
   usePreloadPages()
+  const { t } = useTranslation()
   const { pathname } = useLocation()
   const current = findNavItem(pathname)
-  const crumbs = current ? [current.group.title, current.item.title] : []
+  const crumbs = current ? [t(`nav.groups.${current.group.title}`), t(`nav.items.${current.item.title}`)] : []
   // Avoid "Partners › Partners".
   const uniqueCrumbs = crumbs.filter((crumb, index) => crumbs.indexOf(crumb) === index)
 
@@ -52,7 +54,7 @@ export function AppLayout() {
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:shadow-md"
       >
-        Skip to Content
+        {t('nav.skipToContent')}
       </a>
       <AppSidebar />
       {/* min-w-0: wide content (tables) scrolls inside its card instead of widening the page. */}

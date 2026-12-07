@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
-import { LANGUAGES, preferredLanguage, setPreferredLanguage, type Language } from '@/lib/language'
+import { useTranslation } from 'react-i18next'
+import { currentLanguage, LANGUAGES, setLanguage, type Language } from '@/i18n'
 
 type FormValues = {
   companyName: string
@@ -26,57 +27,10 @@ const SERVER_FIELDS: Record<string, keyof FormValues> = {
   vat_number: 'vatNumber',
 }
 
-const translations = {
-  en: {
-    title: 'Create Your Account',
-    description: 'Register your company and start checking business partners.',
-    company: 'Company name',
-    admin: 'Administrator name',
-    email: 'Email address',
-    vat: 'VAT number (optional)',
-    submit: 'Create Account',
-    submitting: 'Creating account…',
-    haveAccount: 'Already have an account?',
-    signIn: 'Sign in',
-    signInUnreachable: 'The sign-in service cannot be reached right now. Please try again in a moment.',
-    successTitle: 'Check Your E-Mail',
-    successHint: 'Open the link in the e-mail to confirm your address and set your password. Then you can sign in.',
-    duplicateVat: 'An organisation with this VAT number is already registered.',
-    required: 'This field is required.',
-    invalidEmail: 'Please enter a valid email address.',
-    language: 'Language',
-    unavailable: 'The registration service is not connected yet.',
-    success: 'Registration received! Please check your email for the verification link.',
-    duplicateEmail: 'This email address is already registered.',
-    registrationError: 'Registration failed. Please try again.',
-  },
-  de: {
-    title: 'Konto erstellen',
-    description: 'Registrieren Sie Ihr Unternehmen und beginnen Sie mit der Überprüfung von Geschäftspartnern.',
-    company: 'Firmenname',
-    admin: 'Name des Administrators',
-    email: 'E-Mail-Adresse',
-    vat: 'Umsatzsteuer-ID (optional)',
-    submit: 'Konto erstellen',
-    submitting: 'Konto wird erstellt…',
-    haveAccount: 'Sie haben bereits ein Konto?',
-    signIn: 'Anmelden',
-    signInUnreachable: 'Der Anmeldedienst ist gerade nicht erreichbar. Bitte versuchen Sie es gleich noch einmal.',
-    successTitle: 'Bitte prüfen Sie Ihre E-Mails',
-    successHint: 'Öffnen Sie den Link in der E-Mail, um Ihre Adresse zu bestätigen und Ihr Passwort festzulegen. Danach können Sie sich anmelden.',
-    duplicateVat: 'Eine Organisation mit dieser UID-Nummer ist bereits registriert.',
-    required: 'Dieses Feld ist erforderlich.',
-    invalidEmail: 'Bitte geben Sie eine gültige E-Mail-Adresse ein.',
-    language: 'Sprache',
-    unavailable: 'Der Registrierungsdienst ist noch nicht verbunden.',
-    success: 'Registrierung erhalten! Bitte prüfen Sie Ihre E-Mails auf den Bestätigungslink.',
-    duplicateEmail: 'Diese E-Mail-Adresse ist bereits registriert.',
-    registrationError: 'Die Registrierung ist fehlgeschlagen. Bitte versuchen Sie es erneut.',
-  },
-}
 
 export function RegistrationPage() {
-  const [language, setLanguage] = useState<Language>(preferredLanguage)
+  const { t, i18n } = useTranslation()
+  const language = currentLanguage(i18n.resolvedLanguage)
   const [signInFailed, setSignInFailed] = useState(false)
   const [values, setValues] = useState<FormValues>({
     companyName: '',
@@ -96,12 +50,9 @@ export function RegistrationPage() {
   const [submitting, setSubmitting] = useState(false)
   const [registered, setRegistered] = useState(false)
 
-  const t = translations[language]
-
   function chooseLanguage(next: Language) {
-    setLanguage(next)
-    // Keycloak's sign-in page opens in the same language later.
-    setPreferredLanguage(next)
+    // Remembered, so Keycloak's sign-in page opens in the same language later.
+    void setLanguage(next)
   }
 
   // Straight to Keycloak's sign-in page (no page of our own in between).
@@ -113,18 +64,18 @@ export function RegistrationPage() {
   const signInLink = (
     <div className="flex flex-col gap-2">
       <p className="text-center text-sm text-muted-foreground">
-        {t.haveAccount}{' '}
+        {t('registration.haveAccount')}{' '}
         <button
           type="button"
           onClick={startSignIn}
           className="text-foreground underline underline-offset-4 hover:text-primary"
         >
-          {t.signIn}
+          {t('registration.signIn')}
         </button>
       </p>
       {signInFailed && (
         <p role="alert" className="text-center text-sm text-destructive">
-          {t.signInUnreachable}
+          {t('registration.signInUnreachable')}
         </p>
       )}
     </div>
@@ -134,17 +85,17 @@ export function RegistrationPage() {
     const newErrors: FormErrors = {}
 
     if (!values.companyName.trim()) {
-      newErrors.companyName = t.required
+      newErrors.companyName = t('registration.required')
     }
 
     if (!values.adminName.trim()) {
-      newErrors.adminName = t.required
+      newErrors.adminName = t('registration.required')
     }
 
     if (!values.email.trim()) {
-      newErrors.email = t.required
+      newErrors.email = t('registration.required')
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) {
-      newErrors.email = t.invalidEmail
+      newErrors.email = t('registration.invalidEmail')
     }
 
     setErrors(newErrors)
@@ -164,6 +115,7 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        'Accept-Language': language,
       },
       body: JSON.stringify({
         company_name: values.companyName,
@@ -184,23 +136,23 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
       if (field) {
         const text =
           detail?.code === 'email_already_registered'
-            ? t.duplicateEmail
+            ? t('registration.duplicateEmail')
             : detail?.code === 'duplicate_organization_vat'
-              ? t.duplicateVat
-              : detail?.message || t.registrationError
+              ? t('registration.duplicateVat')
+              : detail?.message || t('registration.registrationError')
         setErrors({ [field]: text })
         document.getElementById(field)?.focus()
         return
       }
 
-      throw new ApiError(detail?.message || t.registrationError, response.status, detail?.code)
+      throw new ApiError(detail?.message || t('registration.registrationError'), response.status, detail?.code)
     }
 
     setRegistered(true)
-    setMessage(t.success)
+    setMessage(t('registration.success'))
   } catch (error) {
     setMessage(
-      error instanceof ApiError ? error.message : t.registrationError,
+      error instanceof ApiError ? error.message : t('registration.registrationError'),
     )
   } finally {
     setSubmitting(false)
@@ -209,16 +161,16 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
 
   if (registered) {
     return (
-      <FullPageMessage title={t.successTitle} description={values.email}>
+      <FullPageMessage title={t('registration.successTitle')} description={values.email}>
         <p role="status" className="text-center text-sm text-muted-foreground">
-          {t.successHint}
+          {t('registration.successHint')}
         </p>
         <Button className="w-full" onClick={startSignIn}>
-          {t.signIn}
+          {t('registration.signIn')}
         </Button>
         {signInFailed && (
           <p role="alert" className="text-center text-sm text-destructive">
-            {t.signInUnreachable}
+            {t('registration.signInUnreachable')}
           </p>
         )}
       </FullPageMessage>
@@ -227,19 +179,19 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
 
   return (
     <FullPageMessage
-      title={t.title}
-      description={t.description}
+      title={t('registration.title')}
+      description={t('registration.description')}
       action={
         // Looks and sits like the language choice on Keycloak's sign-in page.
         <NativeSelect
           className="auth-language shrink-0"
-          aria-label={t.language}
+          aria-label={t('registration.language')}
           value={language}
           onChange={(event) => chooseLanguage(event.target.value as Language)}
         >
           {LANGUAGES.map((option) => (
-            <NativeSelectOption key={option.value} value={option.value}>
-              {option.label}
+            <NativeSelectOption key={option} value={option}>
+              {t(`common.languages.${option}`)}
             </NativeSelectOption>
           ))}
         </NativeSelect>
@@ -261,7 +213,7 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
                 />
             </div>
           <div className="space-y-2">
-            <Label htmlFor="companyName">{t.company}</Label>
+            <Label htmlFor="companyName">{t('registration.company')}</Label>
             <Input
               id="companyName"
               value={values.companyName}
@@ -277,7 +229,7 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="adminName">{t.admin}</Label>
+            <Label htmlFor="adminName">{t('registration.admin')}</Label>
             <Input
               id="adminName"
               value={values.adminName}
@@ -293,7 +245,7 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="email">{t.email}</Label>
+            <Label htmlFor="email">{t('registration.email')}</Label>
             <Input
               id="email"
               type="email"
@@ -311,7 +263,7 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="vatNumber">{t.vat}</Label>
+            <Label htmlFor="vatNumber">{t('registration.vat')}</Label>
             <Input
               id="vatNumber"
               value={values.vatNumber}
@@ -328,7 +280,7 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
             )}
           </div>
             <Button type="submit" className="w-full" disabled={submitting}>
-                {submitting ? t.submitting : t.submit}
+                {submitting ? t('registration.submitting') : t('registration.submit')}
             </Button>
 
           {message && (

@@ -18,9 +18,11 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Spinner } from '@/components/ui/spinner'
+import { useTranslation } from 'react-i18next'
+import i18n, { currentLanguage } from '@/i18n'
 
 function errorMessage(error: unknown): string {
-  return error instanceof ApiError ? error.message : 'Something went wrong. Please try again.'
+  return error instanceof ApiError ? error.message : i18n.t('common.somethingWrong')
 }
 
 /**
@@ -30,7 +32,9 @@ function errorMessage(error: unknown): string {
 export function DataRetentionSettings({ organization, isOrgAdmin }: { organization: Organization; isOrgAdmin: boolean }) {
   const id = useId()
   const auth = useAuth()
-  const [language, setLanguage] = useState<ExportLanguage>('en')
+  const { t } = useTranslation()
+  // The reports start in the language of the interface (S9.2).
+  const [language, setLanguage] = useState<ExportLanguage>(currentLanguage)
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState('')
   const [confirmName, setConfirmName] = useState('')
@@ -76,26 +80,24 @@ export function DataRetentionSettings({ organization, isOrgAdmin }: { organizati
     <Card>
       <CardHeader>
         <CardTitle>
-          <h2>Data and retention</h2>
+          <h2>{t('retention.title')}</h2>
         </CardTitle>
         <CardDescription>
-          Checks are kept for {organization.retention_years} years and then deleted automatically, together with their
-          stored results and notes.
+          {t('retention.description', { count: organization.retention_years })}
         </CardDescription>
       </CardHeader>
       {isOrgAdmin && (
         <CardContent className="flex flex-col gap-6">
           <section aria-labelledby={`${id}-export`} className="flex flex-col gap-3">
             <h3 id={`${id}-export`} className="font-medium">
-              Export all checks
+              {t('retention.exportTitle')}
             </h3>
             <p className="text-sm text-muted-foreground">
-              One ZIP file with every check as JSON and CSV, and the PDF report of each check. Each check keeps its hash,
-              so it can still be verified later.
+              {t('retention.exportHint')}
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <label htmlFor={`${id}-language`} className="sr-only">
-                Language of the reports
+                {t('retention.reportLanguage')}
               </label>
               <NativeSelect
                 id={`${id}-language`}
@@ -103,12 +105,12 @@ export function DataRetentionSettings({ organization, isOrgAdmin }: { organizati
                 onChange={(event) => setLanguage(event.target.value as ExportLanguage)}
                 disabled={exporting}
               >
-                <NativeSelectOption value="en">Reports in English</NativeSelectOption>
-                <NativeSelectOption value="de">Reports in German</NativeSelectOption>
+                <NativeSelectOption value="en">{t('retention.reportsEn')}</NativeSelectOption>
+                <NativeSelectOption value="de">{t('retention.reportsDe')}</NativeSelectOption>
               </NativeSelect>
               <Button variant="outline" onClick={() => void handleExport()} disabled={exporting}>
                 {exporting ? <Spinner data-icon="inline-start" /> : <DownloadIcon data-icon="inline-start" />}
-                {exporting ? 'Preparing…' : 'Export all checks'}
+                {exporting ? t('report.preparing') : t('retention.exportTitle')}
               </Button>
             </div>
             {exportError && (
@@ -120,20 +122,18 @@ export function DataRetentionSettings({ organization, isOrgAdmin }: { organizati
 
           <section aria-labelledby={`${id}-delete`} className="flex flex-col gap-3 border-t pt-6">
             <h3 id={`${id}-delete`} className="font-medium text-destructive">
-              Delete organization
+              {t('retention.deleteTitle')}
             </h3>
             <Alert variant="destructive">
               <TriangleAlertIcon />
-              <AlertTitle>This cannot be undone</AlertTitle>
+              <AlertTitle>{t('retention.cannotUndo')}</AlertTitle>
               <AlertDescription>
-                Deletes all partners, checks, stored results, notes, API tokens and the security log of{' '}
-                {organization.name}, and the accounts of all its users, including yours. Export the checks first if you
-                need them.
+                {t('retention.deleteWarning', { name: organization.name })}
               </AlertDescription>
             </Alert>
             <form onSubmit={handleDelete} noValidate className="flex flex-col gap-3">
               <Field data-invalid={deleteError ? true : undefined}>
-                <FieldLabel htmlFor={`${id}-confirm`}>Type the organization name to confirm</FieldLabel>
+                <FieldLabel htmlFor={`${id}-confirm`}>{t('retention.confirmLabel')}</FieldLabel>
                 <Input
                   id={`${id}-confirm`}
                   value={confirmName}
@@ -147,7 +147,7 @@ export function DataRetentionSettings({ organization, isOrgAdmin }: { organizati
                   disabled={deleting}
                   aria-describedby={`${id}-confirm-hint${deleteError ? ` ${id}-confirm-error` : ''}`}
                 />
-                <FieldDescription id={`${id}-confirm-hint`}>Exactly: {organization.name}</FieldDescription>
+                <FieldDescription id={`${id}-confirm-hint`}>{t('retention.exactly', { name: organization.name })}</FieldDescription>
                 <FieldError id={`${id}-confirm-error`}>{deleteError}</FieldError>
               </Field>
               <div>
@@ -157,7 +157,7 @@ export function DataRetentionSettings({ organization, isOrgAdmin }: { organizati
                   disabled={deleting || !nameConfirmed(confirmName, organization.name)}
                 >
                   {deleting ? <Spinner data-icon="inline-start" /> : <Trash2Icon data-icon="inline-start" />}
-                  {deleting ? 'Deleting…' : 'Delete organization and all data'}
+                  {deleting ? t('retention.deleting') : t('retention.deleteButton')}
                 </Button>
               </div>
             </form>

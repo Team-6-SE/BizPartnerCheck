@@ -8,7 +8,7 @@ import { canStartChecks, useRoles } from '@/auth/roles'
 import { CheckNotes } from '@/components/check-notes'
 import { Disclaimer, NotCheckedSource, OverallBanner, SourceExplanation } from '@/components/overall-result'
 import { vatCountry } from '@/lib/countries'
-import { DISCLAIMER } from '@/lib/overall-result'
+import { disclaimer } from '@/lib/overall-result'
 import { PageHeader } from '@/components/page-header'
 import { ReportDownload } from '@/components/report-download'
 import { RequiredLicences } from '@/components/required-licences'
@@ -16,8 +16,10 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
-
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+import { useTranslation } from 'react-i18next'
+import { currentLanguage } from '@/i18n'
+import { useFormat } from '@/i18n/format'
+import { sourceName } from '@/lib/check-results'
 
 /**
  * S5.2 / S6.2: overall result of one check run, with an explained result per source.
@@ -26,6 +28,10 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', tim
 export function CheckResultPage() {
   const { checkId } = useParams<{ checkId: string }>()
   const navigate = useNavigate()
+  const { t, i18n } = useTranslation()
+  const format = useFormat()
+  // Texts from the backend (summary, explanations) come in the language of the request.
+  const language = currentLanguage(i18n.resolvedLanguage)
   const mayCheck = canStartChecks(useRoles())
   const [run, setRun] = useState<CheckRun | null>(null)
   const [partner, setPartner] = useState<Partner | null>(null)
@@ -44,7 +50,7 @@ export function CheckResultPage() {
       navigate(`/checks/${next.id}`, { viewTransition: true })
     } catch (err) {
       setStartError(
-        `The check could not start: ${err instanceof ApiError ? err.message : 'Something went wrong. Please try again.'}`,
+        t('checks.couldNotStart', { reason: err instanceof ApiError ? err.message : t('common.somethingWrong') }),
       )
     } finally {
       setStarting(false)
@@ -67,14 +73,16 @@ export function CheckResultPage() {
           if (!cancelled) setRun(finished)
         }
       } catch (err) {
-        if (!cancelled) setError(err instanceof ApiError ? err.message : 'Could not load the result. Please try again.')
+        if (!cancelled) setError(err instanceof ApiError ? err.message : t('checkPage.loadFailed'))
       }
     }
     load(checkId)
     return () => {
       cancelled = true
     }
-  }, [checkId])
+    // Loaded again when the language changes, for the backend's texts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [checkId, language])
 
   const partnerName = partner
     ? partner.company_name || partner.vat_number || `FN ${partner.company_register_number ?? ''}`
@@ -85,11 +93,14 @@ export function CheckResultPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Check Result"
+        title={t('checkPage.title')}
         description={
           run
-            ? `${partnerName ?? 'Partner'}${country ? ` · ${country}` : ''} · checked ${dateFormat.format(new Date(run.started_at))}`
-            : 'Overall result and the explained result of every check.'
+            ? t('checkPage.description', {
+                partner: `${partnerName ?? t('checkPage.partner')}${country ? ` · ${country}` : ''}`,
+                date: format.dateTime(run.started_at),
+              })
+            : t('checkPage.intro')
         }
         actions={
           run && (
@@ -102,15 +113,15 @@ export function CheckResultPage() {
                 render={<Link to={`/checks?partner_id=${run.partner_id}`} viewTransition />}
               >
                 <HistoryIcon data-icon="inline-start" />
-                Partner history
+                {t('checkPage.partnerHistory')}
               </Button>
               <Button variant="outline" nativeButton={false} render={<Link to={`/partners/${run.partner_id}`} viewTransition />}>
-                Back to partner
+                {t('checkPage.backToPartner')}
               </Button>
               {mayCheck && run.status !== 'running' && partner && !partner.is_archived && (
                 <Button disabled={starting} onClick={() => checkAgain(run.partner_id, run.required_trades)}>
                   {starting ? <Spinner data-icon="inline-start" /> : <SearchCheckIcon data-icon="inline-start" />}
-                  {starting ? 'Starting…' : 'Check again'}
+                  {starting ? t('checks.starting') : t('checks.checkAgain')}
                 </Button>
               )}
             </>
@@ -127,7 +138,7 @@ export function CheckResultPage() {
           </CardContent>
         </Card>
       ) : !run ? (
-        <div className="flex flex-col gap-4" role="status" aria-label="Loading the result…">
+        <div className="flex flex-col gap-4" role="status" aria-label={t('checkPage.loading')}>
           <Skeleton className="h-28 w-full" />
           <Skeleton className="h-40 w-full" />
         </div>
@@ -141,10 +152,10 @@ export function CheckResultPage() {
           {run.status !== 'running' && (
             <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
               <LockIcon className="size-4" aria-hidden="true" />
-              Stored result, it cannot be changed.
-              {run.finished_at && <> Finished {dateFormat.format(new Date(run.finished_at))}.</>}
-              {run.started_by_name && <> Checked by {run.started_by_name}.</>}
-              {run.status === 'incomplete' && <> Not every source answered.</>}
+              {t('checkPage.stored')}
+              {run.finished_at && <> {t('checkPage.finished', { date: format.dateTime(run.finished_at) })}</>}
+              {run.started_by_name && <> {t('checkPage.checkedBy', { name: run.started_by_name })}</>}
+              {run.status === 'incomplete' && <> {t('checkPage.incomplete')}</>}
             </p>
           )}
           {run.overall ? (
@@ -152,7 +163,7 @@ export function CheckResultPage() {
           ) : (
             <p role="status" className="flex items-center gap-2 rounded-xl border p-5 text-sm text-muted-foreground">
               <Spinner />
-              The sources are still being asked. The overall result appears when every source has answered.
+              {t('checkPage.stillAsking')}
             </p>
           )}
 
@@ -167,7 +178,7 @@ export function CheckResultPage() {
 
           <section aria-labelledby="sources-title" className="flex flex-col gap-3">
             <h2 id="sources-title" className="font-heading text-lg font-semibold">
-              Result of each check
+              {t('checkPage.eachCheck')}
             </h2>
             <ul className="grid gap-3 md:grid-cols-2">
               {run.sources.map((source) => {
@@ -176,7 +187,7 @@ export function CheckResultPage() {
                   return (
                     <li key={source} className="flex items-center gap-2 rounded-xl border p-4 text-sm text-muted-foreground">
                       <Spinner />
-                      Waiting for {source}…
+                      {t('checkPage.waitingFor', { source: sourceName(source) })}
                     </li>
                   )
                 }
@@ -190,7 +201,7 @@ export function CheckResultPage() {
           {run.status !== 'running' && <CheckNotes runId={run.id} mayWrite={mayCheck} />}
 
           {/* Also while the sources are still being asked (T5.2.4: visible on every result). */}
-          <Disclaimer text={run.overall?.disclaimer ?? DISCLAIMER} />
+          <Disclaimer text={run.overall?.disclaimer ?? disclaimer()} />
         </>
       )}
     </div>

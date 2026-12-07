@@ -26,5 +26,7 @@ export default defineConfig({
   test: {
     // Unit tests next to the code (*.test.ts). The Playwright tests in e2e/ run separately.
     include: ['src/**/*.test.{ts,tsx}'],
+    // Tests expect the English texts, whatever the language of the machine.
+    setupFiles: ['src/test-setup.ts'],
   },
 })

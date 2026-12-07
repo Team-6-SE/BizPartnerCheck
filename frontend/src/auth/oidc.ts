@@ -1,6 +1,6 @@
 import { UserManager, WebStorageStateStore } from 'oidc-client-ts'
 
-import { preferredLanguage } from '@/lib/language'
+import { currentLanguage } from '@/i18n'
 
 /**
  * Sign-in with Keycloak (OpenID Connect, authorization code flow with PKCE).
@@ -49,7 +49,7 @@ export function currentPath(): string {
  */
 export function signIn(returnTo: string = currentPath()): Promise<void> {
   const state: SignInState = { returnTo: safeReturnPath(returnTo) }
-  return userManager.signinRedirect({ state, ui_locales: preferredLanguage() })
+  return userManager.signinRedirect({ state, ui_locales: currentLanguage() })
 }
 
 /** Only paths inside this app, never another site ("//evil.example" or "https://…"). */

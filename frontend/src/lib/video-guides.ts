@@ -1,36 +1,30 @@
 import { useSyncExternalStore } from 'react'
+import i18n from '@/i18n'
 
 /** The video guides shown to new users on the dashboard. */
 
 export type VideoGuide = {
-  id: string
-  title: string
-  description: string
+  id: 'add-partner' | 'check-partner' | 'partner-page' | 'settings'
 }
 
-/** Short screen recordings of the app in public/videos, made with scripts/record-guides.mjs (docs/video-guides.md). */
+/**
+ * Short screen recordings of the app in public/videos, made with scripts/record-guides.mjs
+ * (docs/video-guides.md). Titles and descriptions are in the translations (guides.items).
+ */
 export const VIDEO_GUIDES: VideoGuide[] = [
-  {
-    id: 'add-partner',
-    title: 'Add a partner',
-    description: 'Save a partner with its VAT number, its company register number or both.',
-  },
-  {
-    id: 'check-partner',
-    title: 'Check a partner',
-    description: 'Ask all registers with one click and see their answers side by side.',
-  },
-  {
-    id: 'partner-page',
-    title: 'Read the partner page',
-    description: 'Everything the registers said: company data, managing directors, licences, history.',
-  },
-  {
-    id: 'settings',
-    title: 'Settings',
-    description: 'Light or dark look, your own VAT number, and these video guides.',
-  },
+  { id: 'add-partner' },
+  { id: 'check-partner' },
+  { id: 'partner-page' },
+  { id: 'settings' },
 ]
+
+export function guideTitle(guide: VideoGuide): string {
+  return i18n.t(`guides.items.${guide.id}.title`)
+}
+
+export function guideDescription(guide: VideoGuide): string {
+  return i18n.t(`guides.items.${guide.id}.description`)
+}
 
 export function videoSource(guide: VideoGuide): string {
   return `/videos/${guide.id}.mp4`

@@ -3,27 +3,29 @@ import { MonitorIcon, MoonIcon, SunIcon, type LucideIcon } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { setTheme, useTheme, type Theme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
+import { useTranslation } from 'react-i18next'
 
-const OPTIONS: { value: Theme; label: string; hint: string; icon: LucideIcon }[] = [
-  { value: 'light', label: 'Light', hint: 'Default', icon: SunIcon },
-  { value: 'dark', label: 'Dark', hint: 'Easier at night', icon: MoonIcon },
-  { value: 'system', label: 'System', hint: 'Like your device', icon: MonitorIcon },
+const OPTIONS: { value: Theme; icon: LucideIcon }[] = [
+  { value: 'light', icon: SunIcon },
+  { value: 'dark', icon: MoonIcon },
+  { value: 'system', icon: MonitorIcon },
 ]
 
 /** Light, dark or like the device. Saved in this browser only. */
 export function AppearanceSettings() {
   const theme = useTheme()
+  const { t } = useTranslation()
   return (
     <Card>
       <CardHeader>
         <CardTitle>
-          <h2>Appearance</h2>
+          <h2>{t('settings.appearance.title')}</h2>
         </CardTitle>
-        <CardDescription>How BizPartnerCheck looks in this browser.</CardDescription>
+        <CardDescription>{t('settings.appearance.description')}</CardDescription>
       </CardHeader>
       <CardContent>
         <fieldset>
-          <legend className="sr-only">Theme</legend>
+          <legend className="sr-only">{t('settings.appearance.theme')}</legend>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             {OPTIONS.map((option) => {
               const selected = theme === option.value
@@ -53,8 +55,8 @@ export function AppearanceSettings() {
                     <option.icon aria-hidden className="size-5" />
                   </span>
                   <span className="flex flex-col">
-                    <span className="font-medium">{option.label}</span>
-                    <span className="text-sm text-muted-foreground">{option.hint}</span>
+                    <span className="font-medium">{t(`settings.appearance.${option.value}.label`)}</span>
+                    <span className="text-sm text-muted-foreground">{t(`settings.appearance.${option.value}.hint`)}</span>
                   </span>
                 </label>
               )

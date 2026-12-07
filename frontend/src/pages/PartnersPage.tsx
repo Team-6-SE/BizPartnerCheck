@@ -24,18 +24,9 @@ import { ChangedSince } from '@/components/check-changes'
 import { CheckResultView } from '@/components/check-result'
 import { OverallBadge } from '@/components/overall-result'
 import { PageHeader } from '@/components/page-header'
-import {
-  BMF_LABELS,
-  FIRMENBUCH_LABELS,
-  GISA_LABELS,
-  HFU_LABELS,
-  VIES_LABELS,
-  labelsFor,
-  sourceName,
-  statusLabel,
-} from '@/lib/check-results'
+import { labelsFor, sourceName, statusLabel } from '@/lib/check-results'
 import { isForeign, vatCountry } from '@/lib/countries'
-import { LEVEL_TITLES, latestOverallOf } from '@/lib/overall-result'
+import { latestOverallOf, levelTitle } from '@/lib/overall-result'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -54,13 +45,11 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { useTranslation } from 'react-i18next'
+import i18n from '@/i18n'
+import { useFormat } from '@/i18n/format'
 
 type LoadState = { status: 'loading' } | { status: 'ready' } | { status: 'error'; message: string }
-
-const dateFormat = new Intl.DateTimeFormat(undefined, {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-})
 
 // Wait this long after the last key press before searching (one request, not one per key).
 const SEARCH_DELAY_MS = 300
@@ -89,10 +78,12 @@ function wasChecked(partner: Partner): boolean {
 }
 
 function errorMessage(error: unknown): string {
-  return error instanceof ApiError ? error.message : 'Something went wrong. Please try again.'
+  return error instanceof ApiError ? error.message : i18n.t('common.somethingWrong')
 }
 
 export function PartnersPage() {
+  const { t } = useTranslation()
+  const format = useFormat()
   const [partners, setPartners] = useState<Partner[]>([])
   const [archivedPartners, setArchivedPartners] = useState<Partner[]>([])
   const [loadState, setLoadState] = useState<LoadState>({ status: 'loading' })
@@ -241,9 +232,7 @@ export function PartnersPage() {
     const register = registerNumber.trim()
 
     if (!vat && !register) {
-      setVatError(
-        'Please enter a VAT number (e.g. ATU12345678) or a company register number (e.g. 123456a).',
-      )
+      setVatError(t('partners.numberRequired'))
       setRegisterError('')
       inputRef.current?.focus()
       return
@@ -272,7 +261,7 @@ export function PartnersPage() {
       setSearchInput('')
       setShowArchived(false)
       reloadLists()
-      setAnnouncement(`Partner ${partnerLabel(partner)} added.`)
+      setAnnouncement(t('partners.added', { partner: partnerLabel(partner) }))
     } catch (error) {
       if (error instanceof ApiError && error.field === 'company_register_number') {
         setRegisterError(error.message)
@@ -295,7 +284,7 @@ export function PartnersPage() {
     setCheckErrors(({ [partner.id]: _old, ...rest }) => rest)
     setChanges(({ [partner.id]: _old, ...rest }) => rest)
     const label = partnerLabel(partner)
-    setAnnouncement(`Checking ${label}…`)
+    setAnnouncement(t('partners.checkingPartner', { partner: label }))
 
     const fresh = new Set<string>()
     // Show every result as soon as it is there, and "Checking…" for the sources still asked.
@@ -325,21 +314,21 @@ export function PartnersPage() {
       )
       if (run.overall) {
         setFinishedRuns((current) => ({ ...current, [partner.id]: run }))
-        said.unshift(`Overall result: ${LEVEL_TITLES[run.overall.level]}.`)
+        said.unshift(t('overall.announce', { level: levelTitle(run.overall.level) }))
       }
       if (run.changes.length) {
         setChanges((current) => ({ ...current, [partner.id]: run.changes }))
-        said.push(`Changed since the last check: ${run.changes.map((c) => sourceName(c.source)).join(', ')}.`)
+        said.push(`${t('changes.changedSinceLast', { change: run.changes.map((c) => sourceName(c.source)).join(', ') })}.`)
       }
       if (run.status === 'running') {
-        const message = 'The check is taking longer than expected. Reload the page in a moment to see the results.'
+        const message = t('checks.takingLonger')
         setCheckErrors((current) => ({ ...current, [partner.id]: [message] }))
         said.push(message)
       }
       setAnnouncement(`${label}: ${said.join(' ')}`)
     } catch (error) {
       // Once the run has started it keeps going even if one status request fails.
-      const message = started ? 'Lost contact with the check. It keeps running; reload the page in a moment to see the results.' : `The check could not start: ${errorMessage(error)}`
+      const message = started ? t('checks.lostContact') : t('checks.couldNotStart', { reason: errorMessage(error) })
       setCheckErrors((current) => ({ ...current, [partner.id]: [message] }))
       setAnnouncement(`${label}: ${message}`)
     } finally {
@@ -352,20 +341,20 @@ export function PartnersPage() {
   async function handleArchive(partner: Partner) {
     try {
       await archivePartner(partner.id)
-      setAnnouncement(`${partnerLabel(partner)} archived.`)
+      setAnnouncement(t('partners.archived', { partner: partnerLabel(partner) }))
       reloadLists()
     } catch (error) {
-      setAnnouncement(`Could not archive partner. ${errorMessage(error)}`)
+      setAnnouncement(t('partners.archiveFailed', { reason: errorMessage(error) }))
     }
   }
 
   async function handleRestore(partner: Partner) {
     try {
       await restorePartner(partner.id)
-      setAnnouncement(`${partnerLabel(partner)} restored.`)
+      setAnnouncement(t('partners.restored', { partner: partnerLabel(partner) }))
       reloadLists()
     } catch (error) {
-      setAnnouncement(`Could not restore partner. ${errorMessage(error)}`)
+      setAnnouncement(t('partners.restoreFailed', { reason: errorMessage(error) }))
     }
   }
 
@@ -403,11 +392,11 @@ export function PartnersPage() {
         latest_gisa_check: item.latest_gisa_check,
       }))
       stopEditing()
-      setAnnouncement(`${partnerLabel(updated)} updated.`)
+      setAnnouncement(t('partners.updated', { partner: partnerLabel(updated) }))
     } catch (error) {
       // Shown next to the form too: e.g. a wrong or already used number.
       setEditError(errorMessage(error))
-      setAnnouncement(`Could not update partner. ${errorMessage(error)}`)
+      setAnnouncement(t('partners.updateFailed', { reason: errorMessage(error) }))
     } finally {
       setSavingEdit(false)
     }
@@ -420,7 +409,7 @@ export function PartnersPage() {
         size="sm"
         onClick={() => (showArchived ? handleRestore(partner) : handleArchive(partner))}
       >
-        {showArchived ? 'Restore' : 'Archive'}
+        {showArchived ? t('partners.restore') : t('partners.archive')}
       </Button>
     )
   }
@@ -428,23 +417,23 @@ export function PartnersPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Partners"
-        description="Add a partner by its VAT number or company register number and check it against VIES, the BMF and HFU lists, the Firmenbuch and GISA."
+        title={t('partners.title')}
+        description={t('partners.description')}
       />
 
       <Card>
         <CardHeader>
           <CardTitle>
-            <h2>Add Partner</h2>
+            <h2>{t('partners.addTitle')}</h2>
           </CardTitle>
-          <CardDescription>The numbers are checked for the right format before they are saved.</CardDescription>
+          <CardDescription>{t('partners.addHint')}</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} noValidate>
             <FieldGroup>
               <div className="grid gap-6 sm:grid-cols-2">
                 <Field data-invalid={vatError ? true : undefined}>
-                  <FieldLabel htmlFor={inputId}>VAT number</FieldLabel>
+                  <FieldLabel htmlFor={inputId}>{t('partner.vatNumber')}</FieldLabel>
                   <Input
                     ref={inputRef}
                     id={inputId}
@@ -463,12 +452,12 @@ export function PartnersPage() {
                     aria-describedby={vatError ? `${hintId} ${errorId}` : hintId}
                   />
                   <FieldDescription id={hintId}>
-                    Country code + number, e.g. ATU12345678 or DE123456789.
+                    {t('partners.vatHint')}
                   </FieldDescription>
                   <FieldError id={errorId}>{vatError}</FieldError>
                 </Field>
                 <Field data-invalid={registerError ? true : undefined}>
-                  <FieldLabel htmlFor={registerInputId}>Company register number (FN)</FieldLabel>
+                  <FieldLabel htmlFor={registerInputId}>{t('partners.registerLabel')}</FieldLabel>
                   <Input
                     ref={registerInputRef}
                     id={registerInputId}
@@ -486,27 +475,27 @@ export function PartnersPage() {
                     aria-describedby={registerError ? `${registerHintId} ${registerErrorId}` : registerHintId}
                   />
                   <FieldDescription id={registerHintId}>
-                    Austrian Firmenbuch number: up to 6 digits and a letter, e.g. 123456a.
+                    {t('partners.registerHint')}
                   </FieldDescription>
                   <FieldError id={registerErrorId}>{registerError}</FieldError>
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor={companyNameId}>Company name</FieldLabel>
+                  <FieldLabel htmlFor={companyNameId}>{t('partner.companyName')}</FieldLabel>
                   <Input
                     id={companyNameId}
                     name="company_name"
                     value={companyName}
                     onChange={(event) => setCompanyName(event.target.value)}
-                    placeholder="Example GmbH"
+                    placeholder={t('partners.companyPlaceholder')}
                     autoComplete="organization"
                   />
-                  <FieldDescription>Optional: the partner's company name.</FieldDescription>
+                  <FieldDescription>{t('partners.companyHint')}</FieldDescription>
                 </Field>
               </div>
               <div>
                 <Button type="submit" disabled={submitting} className="max-sm:w-full sm:min-w-32">
                   {submitting ? <Spinner data-icon="inline-start" /> : <PlusIcon data-icon="inline-start" />}
-                  {submitting ? 'Adding…' : 'Add Partner'}
+                  {submitting ? t('partners.adding') : t('partners.addTitle')}
                 </Button>
               </div>
             </FieldGroup>
@@ -517,13 +506,10 @@ export function PartnersPage() {
       <Card aria-busy={loadState.status === 'loading'}>
         <CardHeader>
           <CardTitle>
-            <h2>Partners</h2>
+            <h2>{t('partners.title')}</h2>
           </CardTitle>
           <CardDescription>
-            All partners of your organization. “Check” asks VIES whether the VAT number is valid,
-            compares the partner with the BMF list of fake companies and asks the ÖGK whether it is
-            on the HFU list (contractor liability). Partners with a company register number are also
-            looked up in the Firmenbuch and in GISA (business licences).
+            {t('partners.listHint')}
           </CardDescription>
           {loadState.status === 'ready' && (
             <CardAction>
@@ -537,10 +523,10 @@ export function PartnersPage() {
           <div className="grid gap-3 sm:grid-cols-2">
             <Input
               type="search"
-              placeholder="Search company name, VAT number or FN…"
+              placeholder={t('partners.searchPlaceholder')}
               value={searchInput}
               onChange={(event) => setSearchInput(event.target.value)}
-              aria-label="Search partners"
+              aria-label={t('partners.search')}
               disabled={showArchived}
             />
             <div className="flex gap-2">
@@ -548,20 +534,20 @@ export function PartnersPage() {
                 className="w-full"
                 value={sortBy}
                 onChange={(event) => setSortBy(event.target.value)}
-                aria-label="Sort partners by"
+                aria-label={t('partners.sortBy')}
                 disabled={showArchived}
               >
-                <NativeSelectOption value="created_at">Date added</NativeSelectOption>
-                <NativeSelectOption value="company_name">Company name</NativeSelectOption>
-                <NativeSelectOption value="vat_number">VAT number</NativeSelectOption>
-                <NativeSelectOption value="company_register_number">Register number</NativeSelectOption>
+                <NativeSelectOption value="created_at">{t('partners.sort.created_at')}</NativeSelectOption>
+                <NativeSelectOption value="company_name">{t('partner.companyName')}</NativeSelectOption>
+                <NativeSelectOption value="vat_number">{t('partner.vatNumber')}</NativeSelectOption>
+                <NativeSelectOption value="company_register_number">{t('partners.sort.register')}</NativeSelectOption>
               </NativeSelect>
               <Button
                 variant="outline"
                 disabled={showArchived}
                 onClick={() => setSortOrder((current) => (current === 'asc' ? 'desc' : 'asc'))}
               >
-                {sortOrder === 'asc' ? 'Ascending ↑' : 'Descending ↓'}
+                {sortOrder === 'asc' ? t('partners.ascending') : t('partners.descending')}
               </Button>
             </div>
           </div>
@@ -573,7 +559,7 @@ export function PartnersPage() {
               aria-pressed={!showArchived}
               onClick={() => setShowArchived(false)}
             >
-              Active Partners
+              {t('partners.activeTab')}
             </Button>
             <Button
               variant={showArchived ? 'default' : 'outline'}
@@ -581,7 +567,7 @@ export function PartnersPage() {
               aria-pressed={showArchived}
               onClick={() => setShowArchived(true)}
             >
-              Archived Partners
+              {t('partners.archivedTab')}
             </Button>
           </div>
 
@@ -589,11 +575,11 @@ export function PartnersPage() {
 
           {loadState.status === 'error' && !showArchived && (
             <Alert variant="destructive">
-              <AlertTitle>Could Not Load Partners</AlertTitle>
+              <AlertTitle>{t('partners.loadFailed')}</AlertTitle>
               <AlertDescription>{loadState.message}</AlertDescription>
               <AlertAction>
                 <Button variant="outline" size="sm" onClick={retryLoading}>
-                  Try Again
+                  {t('common.tryAgain')}
                 </Button>
               </AlertAction>
             </Alert>
@@ -601,11 +587,11 @@ export function PartnersPage() {
 
           {showArchived && archivedError && (
             <Alert variant="destructive">
-              <AlertTitle>Could Not Load Archived Partners</AlertTitle>
+              <AlertTitle>{t('partners.archivedLoadFailed')}</AlertTitle>
               <AlertDescription>{archivedError}</AlertDescription>
               <AlertAction>
                 <Button variant="outline" size="sm" onClick={retryLoading}>
-                  Try Again
+                  {t('common.tryAgain')}
                 </Button>
               </AlertAction>
             </Alert>
@@ -618,14 +604,14 @@ export function PartnersPage() {
                   <Building2Icon />
                 </EmptyMedia>
                 <EmptyTitle>
-                  {showArchived ? 'No Archived Partners' : search ? 'No Matching Partners' : 'No Partners Yet'}
+                  {showArchived ? t('partners.empty.archivedTitle') : search ? t('partners.empty.searchTitle') : t('partners.empty.title')}
                 </EmptyTitle>
                 <EmptyDescription>
                   {showArchived
-                    ? 'Archived partners will appear here.'
+                    ? t('partners.empty.archived')
                     : search
-                      ? 'Try a different search term.'
-                      : 'Add the first partner with its VAT number or company register number above.'}
+                      ? t('partners.empty.search')
+                      : t('partners.empty.none')}
                 </EmptyDescription>
               </EmptyHeader>
             </Empty>
@@ -636,14 +622,14 @@ export function PartnersPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Partner</TableHead>
-                    <TableHead>VIES result</TableHead>
-                    <TableHead>BMF list</TableHead>
-                    <TableHead>HFU list</TableHead>
+                    <TableHead>{t('checkPage.partner')}</TableHead>
+                    <TableHead>{t('partners.columns.vies')}</TableHead>
+                    <TableHead>{t('results.sources.bmf')}</TableHead>
+                    <TableHead>{t('results.sources.hfu')}</TableHead>
                     <TableHead>Firmenbuch</TableHead>
                     <TableHead>GISA</TableHead>
                     <TableHead className="text-right max-sm:hidden">
-                      <span className="sr-only">Actions</span>
+                      <span className="sr-only">{t('partners.columns.actions')}</span>
                     </TableHead>
                   </TableRow>
                 </TableHeader>
@@ -674,7 +660,7 @@ export function PartnersPage() {
                           )}
                           {partner.vat_number && (
                             <div className="text-xs text-muted-foreground">
-                              <span className="sr-only">Country </span>
+                              <span className="sr-only">{t('partner.country')} </span>
                               {vatCountry(partner.vat_number)}
                             </div>
                           )}
@@ -686,7 +672,7 @@ export function PartnersPage() {
                                   : 'font-mono tracking-wide'
                               }
                             >
-                              <span className="sr-only">Company register number </span>
+                              <span className="sr-only">{t('partner.registerNumber')} </span>
                               FN {partner.company_register_number}
                             </div>
                           )}
@@ -696,15 +682,15 @@ export function PartnersPage() {
                               <Input
                                 value={editedCompanyName}
                                 onChange={(event) => setEditedCompanyName(event.target.value)}
-                                placeholder="Company name"
-                                aria-label="Edit company name"
+                                placeholder={t('partner.companyName')}
+                                aria-label={t('partners.edit.companyName')}
                               />
                               {!partner.vat_number && (
                                 <Input
                                   value={addedVatNumber}
                                   onChange={(event) => setAddedVatNumber(event.target.value)}
-                                  placeholder="Add VAT number, e.g. ATU12345678"
-                                  aria-label="Add VAT number"
+                                  placeholder={t('partners.edit.vatPlaceholder')}
+                                  aria-label={t('partners.edit.vat')}
                                   className="font-mono"
                                 />
                               )}
@@ -712,15 +698,15 @@ export function PartnersPage() {
                                 <Input
                                   value={addedRegisterNumber}
                                   onChange={(event) => setAddedRegisterNumber(event.target.value)}
-                                  placeholder="Add company register number, e.g. 123456a"
-                                  aria-label="Add company register number"
+                                  placeholder={t('partners.edit.registerPlaceholder')}
+                                  aria-label={t('partners.edit.register')}
                                   className="font-mono"
                                 />
                               )}
                               {editError && <p className="text-sm text-destructive">{editError}</p>}
                               <div className="flex gap-2">
                                 <Button size="sm" disabled={savingEdit} onClick={() => handleSaveEdit(partner)}>
-                                  {savingEdit ? 'Saving…' : 'Save'}
+                                  {savingEdit ? t('common.saving') : t('common.save')}
                                 </Button>
                                 <Button
                                   size="sm"
@@ -728,7 +714,7 @@ export function PartnersPage() {
                                   disabled={savingEdit}
                                   onClick={stopEditing}
                                 >
-                                  Cancel
+                                  {t('common.cancel')}
                                 </Button>
                               </div>
                             </div>
@@ -736,10 +722,8 @@ export function PartnersPage() {
                             <div className="mt-2 flex flex-col items-start gap-2">
                               {partner.company_name && <div className="text-sm">{partner.company_name}</div>}
                               <div className="text-xs text-muted-foreground tabular-nums">
-                                Added{' '}
-                                <time dateTime={partner.created_at}>
-                                  {dateFormat.format(new Date(partner.created_at))}
-                                </time>
+                                {t('partner.added')}{' '}
+                                <time dateTime={partner.created_at}>{format.dateTime(partner.created_at)}</time>
                               </div>
                               <div className="flex flex-wrap items-center gap-2">
                                 <Button
@@ -747,7 +731,7 @@ export function PartnersPage() {
                                   size="sm"
                                   onClick={() => startEditing(partner)}
                                 >
-                                  Edit
+                                  {t('partners.editButton')}
                                 </Button>
                                 {archiveButton(partner)}
                               </div>
@@ -756,7 +740,7 @@ export function PartnersPage() {
                                 viewTransition
                                 className="text-sm font-medium underline underline-offset-4 hover:text-primary"
                               >
-                                View details
+                                {t('partners.viewDetails')}
                               </Link>
                             </div>
                           )}
@@ -795,15 +779,15 @@ export function PartnersPage() {
                             <>
                               <CheckResultView
                                 check={check}
-                                labels={VIES_LABELS}
+                                labels={labelsFor('VIES')}
                                 fresh={freshCheckIds.has(check.id)}
                               />
                               <ChangedSince changes={changed} source="VIES" />
                             </>
                           ) : partner.vat_number ? (
-                            <span className="text-muted-foreground">Not checked yet</span>
+                            <span className="text-muted-foreground">{t('partners.notCheckedYet')}</span>
                           ) : (
-                            <span className="text-muted-foreground">No VAT number, VIES does not apply</span>
+                            <span className="text-muted-foreground">{t('partners.noVatVies')}</span>
                           )}
                           {errors?.map((error) => (
                             <p key={error} className="mt-1 text-xs text-destructive">
@@ -818,13 +802,13 @@ export function PartnersPage() {
                             <>
                               <CheckResultView
                                 check={bmfCheck}
-                                labels={BMF_LABELS}
+                                labels={labelsFor('BMF')}
                                 fresh={freshCheckIds.has(bmfCheck.id)}
                               />
                               <ChangedSince changes={changed} source="BMF" />
                             </>
                           ) : (
-                            <span className="text-muted-foreground">Not checked yet</span>
+                            <span className="text-muted-foreground">{t('partners.notCheckedYet')}</span>
                           )}
                         </TableCell>
                         <TableCell className="min-w-36 align-top whitespace-normal">
@@ -834,17 +818,17 @@ export function PartnersPage() {
                             <>
                               <CheckResultView
                                 check={hfuCheck}
-                                labels={HFU_LABELS}
+                                labels={labelsFor('HFU')}
                                 fresh={freshCheckIds.has(hfuCheck.id)}
                               />
                               <ChangedSince changes={changed} source="HFU" />
                             </>
                           ) : isForeign(partner.vat_number) ? (
-                            <span className="text-muted-foreground">Only for Austrian companies</span>
+                            <span className="text-muted-foreground">{t('partners.onlyAustrian')}</span>
                           ) : partner.vat_number ? (
-                            <span className="text-muted-foreground">Not checked yet</span>
+                            <span className="text-muted-foreground">{t('partners.notCheckedYet')}</span>
                           ) : (
-                            <span className="text-muted-foreground">No VAT number, HFU does not apply</span>
+                            <span className="text-muted-foreground">{t('partners.noVatHfu')}</span>
                           )}
                         </TableCell>
                         <TableCell className="min-w-36 align-top whitespace-normal">
@@ -854,17 +838,17 @@ export function PartnersPage() {
                             <>
                               <CheckResultView
                                 check={registerCheck}
-                                labels={FIRMENBUCH_LABELS}
+                                labels={labelsFor('FIRMENBUCH')}
                                 fresh={freshCheckIds.has(registerCheck.id)}
                               />
                               <ChangedSince changes={changed} source="FIRMENBUCH" />
                             </>
                           ) : isForeign(partner.vat_number) ? (
-                            <span className="text-muted-foreground">Only for Austrian companies</span>
+                            <span className="text-muted-foreground">{t('partners.onlyAustrian')}</span>
                           ) : partner.company_register_number ? (
-                            <span className="text-muted-foreground">Not checked yet</span>
+                            <span className="text-muted-foreground">{t('partners.notCheckedYet')}</span>
                           ) : (
-                            <span className="text-muted-foreground">No FN, Firmenbuch does not apply</span>
+                            <span className="text-muted-foreground">{t('partners.noFnFirmenbuch')}</span>
                           )}
                         </TableCell>
                         <TableCell className="min-w-36 align-top whitespace-normal">
@@ -874,17 +858,17 @@ export function PartnersPage() {
                             <>
                               <CheckResultView
                                 check={gisaCheck}
-                                labels={GISA_LABELS}
+                                labels={labelsFor('GISA')}
                                 fresh={freshCheckIds.has(gisaCheck.id)}
                               />
                               <ChangedSince changes={changed} source="GISA" />
                             </>
                           ) : isForeign(partner.vat_number) ? (
-                            <span className="text-muted-foreground">Only for Austrian companies</span>
+                            <span className="text-muted-foreground">{t('partners.onlyAustrian')}</span>
                           ) : partner.company_register_number ? (
-                            <span className="text-muted-foreground">Not checked yet</span>
+                            <span className="text-muted-foreground">{t('partners.notCheckedYet')}</span>
                           ) : (
-                            <span className="text-muted-foreground">No FN, GISA does not apply</span>
+                            <span className="text-muted-foreground">{t('partners.noFnGisa')}</span>
                           )}
                         </TableCell>
                         <TableCell className="text-right align-top max-sm:hidden">
@@ -904,7 +888,7 @@ export function PartnersPage() {
               {!showArchived && totalPages > 1 && (
                 <div className="flex items-center justify-between gap-3">
                   <p className="text-sm text-muted-foreground">
-                    Page {page} of {totalPages} ({totalPartners} partners)
+                    {t('partners.page', { page, pages: totalPages, count: totalPartners })}
                   </p>
                   <div className="flex gap-2">
                     <Button
@@ -913,7 +897,7 @@ export function PartnersPage() {
                       disabled={page <= 1}
                       onClick={() => setPage((current) => current - 1)}
                     >
-                      Previous
+                      {t('partners.previous')}
                     </Button>
                     <Button
                       variant="outline"
@@ -921,7 +905,7 @@ export function PartnersPage() {
                       disabled={page >= totalPages}
                       onClick={() => setPage((current) => current + 1)}
                     >
-                      Next
+                      {t('partners.next')}
                     </Button>
                   </div>
                 </div>
@@ -949,16 +933,17 @@ function CheckButton({
   onCheck: (partner: Partner) => void
   className?: string
 }) {
+  const { t } = useTranslation()
   // Archived partners are not checked (the backend answers 404 for them).
   if (partner.is_archived) return null
   // Every partner can be checked against the BMF list; VIES and the HFU list only with a VAT
   // number, the Firmenbuch and GISA only with a company register number (and once set up).
   // Partners from other EU countries: only VIES and the BMF list (S5.4).
   const sources = isForeign(partner.vat_number)
-    ? 'in VIES and the BMF list'
+    ? t('partners.checkSources.foreign')
     : partner.vat_number
-      ? 'in VIES, the BMF list and the HFU list'
-      : 'in the BMF list'
+      ? t('partners.checkSources.vat')
+      : t('partners.checkSources.bmf')
   return (
     <Button
       variant="outline"
@@ -968,11 +953,7 @@ function CheckButton({
       onClick={() => onCheck(partner)}
     >
       {checking ? <Spinner data-icon="inline-start" /> : <SearchCheckIcon data-icon="inline-start" />}
-      {checking
-        ? 'Checking…'
-        : wasChecked(partner)
-          ? 'Check Again'
-          : 'Check'}
+      {checking ? t('checks.checking') : wasChecked(partner) ? t('checks.checkAgain') : t('checks.check')}
       <span className="sr-only">
         {' '}
         {partnerLabel(partner)} {sources}
@@ -983,17 +964,19 @@ function CheckButton({
 
 /** A source of a running check that has not answered yet. */
 function WaitingForSource() {
+  const { t } = useTranslation()
   return (
     <span className="flex items-center gap-2 text-sm text-muted-foreground">
       <Spinner />
-      Checking…
+      {t('checks.checking')}
     </span>
   )
 }
 
 function PartnerListSkeleton() {
+  const { t } = useTranslation()
   return (
-    <div className="flex flex-col gap-3" role="status" aria-label="Loading partners…">
+    <div className="flex flex-col gap-3" role="status" aria-label={t('partners.loading')}>
       {[0, 1, 2].map((row) => (
         <div key={row} className="flex items-center justify-between gap-4">
           <Skeleton className="h-4 w-36" />

@@ -25,9 +25,11 @@ import {
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
+import { useTranslation } from 'react-i18next'
+import i18n, { currentLanguage } from '@/i18n'
 
 function message(error: unknown): string {
-  return error instanceof ApiError ? error.message : 'Something went wrong. Please try again.'
+  return error instanceof ApiError ? error.message : i18n.t('common.somethingWrong')
 }
 
 /**
@@ -37,6 +39,8 @@ function message(error: unknown): string {
 export function NewCheckPage() {
   const id = useId()
   const navigate = useNavigate()
+  const { t, i18n: i18nInstance } = useTranslation()
+  const german = currentLanguage(i18nInstance.resolvedLanguage) === 'de'
   const mayCheck = canStartChecks(useRoles())
 
   const [vatNumber, setVatNumber] = useState('')
@@ -71,7 +75,7 @@ export function NewCheckPage() {
   async function handleSearch() {
     const name = query.trim()
     if (name.replace(/[*?%\s]/g, '').length < MIN_SEARCH_LENGTH) {
-      setSearchError(`Please enter at least ${MIN_SEARCH_LENGTH} characters of the name.`)
+      setSearchError(t('newCheck.searchTooShort', { count: MIN_SEARCH_LENGTH }))
       setSearch(null)
       return
     }
@@ -116,8 +120,8 @@ export function NewCheckPage() {
     if (!vat && !register) {
       setFormError(
         search?.unclear && !chosen
-          ? 'Several companies match the name. Please choose the right one, or enter a number.'
-          : 'Please enter a VAT number or a company register number, or find the company by its name.',
+          ? t('newCheck.chooseOne')
+          : t('newCheck.numberRequired'),
       )
       return
     }
@@ -147,15 +151,15 @@ export function NewCheckPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="New Check"
-        description="Check a business partner against all public sources in one step."
+        title={t('newCheck.title')}
+        description={t('newCheck.description')}
       />
 
       {!mayCheck && (
         <Alert>
           <InfoIcon />
-          <AlertTitle>Read-only access</AlertTitle>
-          <AlertDescription>Your role can look at results, but not start checks.</AlertDescription>
+          <AlertTitle>{t('newCheck.readOnlyTitle')}</AlertTitle>
+          <AlertDescription>{t('newCheck.readOnly')}</AlertDescription>
         </Alert>
       )}
 
@@ -163,16 +167,15 @@ export function NewCheckPage() {
         <Card>
           <CardHeader>
             <CardTitle>
-              <h2>Find the company by name</h2>
+              <h2>{t('newCheck.findTitle')}</h2>
             </CardTitle>
             <CardDescription>
-              Searches the company register (Firmenbuch). Similar names are common, so you always choose the
-              company yourself.
+              {t('newCheck.findHint')}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <Field data-invalid={searchError ? true : undefined}>
-              <FieldLabel htmlFor={`${id}-query`}>Company name</FieldLabel>
+              <FieldLabel htmlFor={`${id}-query`}>{t('partner.companyName')}</FieldLabel>
               <div className="flex flex-col gap-2 sm:flex-row">
                 <Input
                   id={`${id}-query`}
@@ -190,7 +193,7 @@ export function NewCheckPage() {
                 />
                 <Button type="button" variant="outline" disabled={searching} onClick={handleSearch}>
                   {searching ? <Spinner data-icon="inline-start" /> : <SearchIcon data-icon="inline-start" />}
-                  {searching ? 'Searching…' : 'Search register'}
+                  {searching ? t('newCheck.searching') : t('newCheck.search')}
                 </Button>
               </div>
               {searchError && <FieldError>{searchError}</FieldError>}
@@ -202,21 +205,21 @@ export function NewCheckPage() {
                   <div className="flex flex-wrap items-center gap-2 text-sm">
                     {unclear && (
                       <Badge variant="outline" className="border-amber-600/40 bg-amber-50 dark:bg-amber-950/40">
-                        Unclear
+                        {t('newCheck.unclear')}
                       </Badge>
                     )}
                     <p className="text-muted-foreground">
                       {search.matches.length === 0
-                        ? `No company in the register matches "${search.name}".`
+                        ? t('newCheck.noMatch', { name: search.name })
                         : unclear
-                          ? `${search.matches.length} companies match "${search.name}". Choose the right one.`
-                          : `${search.matches.length} ${search.matches.length === 1 ? 'company matches' : 'companies match'} "${search.name}".`}
-                      {search.truncated && ' Only the first ones are shown; type more of the name to narrow it down.'}
-                      {search.fake && ' Test data (fake register).'}
+                          ? t('newCheck.unclearMatches', { count: search.matches.length, name: search.name })
+                          : t('newCheck.matches', { count: search.matches.length, name: search.name })}
+                      {search.truncated && ` ${t('newCheck.truncated')}`}
+                      {search.fake && ` ${t('newCheck.fake')}`}
                     </p>
                   </div>
                   {search.matches.length > 0 && (
-                    <ul className="flex flex-col gap-2" aria-label="Companies in the register">
+                    <ul className="flex flex-col gap-2" aria-label={t('newCheck.matchList')}>
                       {search.matches.map((match) => {
                         const selected = chosen?.register_number === match.register_number
                         // A deleted company cannot be a new partner: shown for orientation only.
@@ -236,7 +239,7 @@ export function NewCheckPage() {
                                   {match.name}
                                   {match.status !== 'active' && (
                                     <Badge variant="destructive">
-                                      {match.status === 'deleted' ? 'Deleted' : 'Former entry'}
+                                      {match.status === 'deleted' ? t('newCheck.deleted') : t('newCheck.former')}
                                     </Badge>
                                   )}
                                 </p>
@@ -253,16 +256,16 @@ export function NewCheckPage() {
                                 size="sm"
                                 variant={selected ? 'default' : 'outline'}
                                 aria-pressed={selected}
-                                aria-label={`Use ${match.name}, FN ${match.register_number}`}
+                                aria-label={t('newCheck.useLabel', { name: match.name, fn: match.register_number })}
                                 onClick={() => choose(match)}
                               >
-                                {selected ? 'Chosen' : 'Use this company'}
+                                {selected ? t('newCheck.chosen') : t('newCheck.use')}
                               </Button>
                             ) : (
                               <p className="text-xs text-muted-foreground sm:max-w-48 sm:text-right">
                                 {match.status === 'deleted'
-                                  ? 'Deleted from the register, cannot be chosen.'
-                                  : 'Former entry, cannot be chosen.'}
+                                  ? t('newCheck.deletedHint')
+                                  : t('newCheck.formerHint')}
                               </p>
                             )}
                           </li>
@@ -279,10 +282,10 @@ export function NewCheckPage() {
         <Card>
           <CardHeader>
             <CardTitle>
-              <h2>Partner</h2>
+              <h2>{t('checkPage.partner')}</h2>
             </CardTitle>
             <CardDescription>
-              One number is enough. A partner your organisation already has is found by its number.
+              {t('newCheck.partnerHint')}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -290,7 +293,7 @@ export function NewCheckPage() {
               {chosen && (
                 <Alert>
                   <Building2Icon />
-                  <AlertTitle>From the company register</AlertTitle>
+                  <AlertTitle>{t('newCheck.fromRegister')}</AlertTitle>
                   <AlertDescription className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <span>
                       {chosen.name}, FN {chosen.register_number}
@@ -298,14 +301,14 @@ export function NewCheckPage() {
                     </span>
                     <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={clearChoice}>
                       <XIcon data-icon="inline-start" />
-                      Remove
+                      {t('newCheck.remove')}
                     </Button>
                   </AlertDescription>
                 </Alert>
               )}
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field data-invalid={fieldErrors.vat_number ? true : undefined}>
-                  <FieldLabel htmlFor={`${id}-vat`}>VAT number</FieldLabel>
+                  <FieldLabel htmlFor={`${id}-vat`}>{t('partner.vatNumber')}</FieldLabel>
                   <Input
                     id={`${id}-vat`}
                     value={vatNumber}
@@ -317,7 +320,7 @@ export function NewCheckPage() {
                   {fieldErrors.vat_number && <FieldError>{fieldErrors.vat_number}</FieldError>}
                 </Field>
                 <Field data-invalid={fieldErrors.company_register_number ? true : undefined}>
-                  <FieldLabel htmlFor={`${id}-fn`}>Company register number</FieldLabel>
+                  <FieldLabel htmlFor={`${id}-fn`}>{t('partner.registerNumber')}</FieldLabel>
                   <Input
                     id={`${id}-fn`}
                     value={registerNumber}
@@ -333,14 +336,14 @@ export function NewCheckPage() {
                 </Field>
               </div>
               <Field data-invalid={fieldErrors.company_name ? true : undefined}>
-                <FieldLabel htmlFor={`${id}-name`}>Company name (optional)</FieldLabel>
+                <FieldLabel htmlFor={`${id}-name`}>{t('newCheck.companyOptional')}</FieldLabel>
                 <Input
                   id={`${id}-name`}
                   value={companyName}
                   maxLength={255}
                   onChange={(event) => setCompanyName(event.target.value)}
                 />
-                <FieldDescription>Saved only when the partner is new.</FieldDescription>
+                <FieldDescription>{t('newCheck.companyHint')}</FieldDescription>
                 {fieldErrors.company_name && <FieldError>{fieldErrors.company_name}</FieldError>}
               </Field>
             </FieldGroup>
@@ -350,11 +353,10 @@ export function NewCheckPage() {
         <Card>
           <CardHeader>
             <CardTitle>
-              <h2>Required licences (optional)</h2>
+              <h2>{t('newCheck.licencesTitle')}</h2>
             </CardTitle>
             <CardDescription>
-              Choose the trades the job needs. The result shows for each one whether the partner holds an active
-              licence in GISA.
+              {t('newCheck.licencesHint')}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -364,11 +366,11 @@ export function NewCheckPage() {
               </p>
             ) : !trades ? (
               <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Spinner /> Loading the trades…
+                <Spinner /> {t('newCheck.loadingTrades')}
               </p>
             ) : (
               <FieldSet>
-                <FieldLegend className="sr-only">Required licences</FieldLegend>
+                <FieldLegend className="sr-only">{t('requiredLicences.title')}</FieldLegend>
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {trades.map((trade) => (
                     <Field key={trade.id} orientation="horizontal">
@@ -379,7 +381,8 @@ export function NewCheckPage() {
                       />
                       <FieldLabel htmlFor={`${id}-${trade.id}`} className="flex-col items-start gap-0 font-normal">
                         <span>{trade.name}</span>
-                        <span className="text-xs text-muted-foreground">{trade.label}</span>
+                        {/* The trade's name is German; the English label helps only in English. */}
+                        {!german && <span className="text-xs text-muted-foreground">{trade.label}</span>}
                       </FieldLabel>
                     </Field>
                   ))}
@@ -394,7 +397,7 @@ export function NewCheckPage() {
             </p>
             <Button type="submit" disabled={!mayCheck || submitting}>
               {submitting ? <Spinner data-icon="inline-start" /> : <SearchCheckIcon data-icon="inline-start" />}
-              {submitting ? 'Starting…' : 'Run check'}
+              {submitting ? t('checks.starting') : t('newCheck.run')}
             </Button>
           </CardFooter>
         </Card>

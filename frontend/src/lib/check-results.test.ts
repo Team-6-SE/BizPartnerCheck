@@ -1,13 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import type { CheckResult } from '@/api/partners'
+import i18n from '@/i18n'
 
 import {
-  BMF_LABELS,
-  FIRMENBUCH_LABELS,
-  GISA_LABELS,
-  HFU_LABELS,
-  VIES_LABELS,
   isStale,
   labelsFor,
   licenceSummary,
@@ -33,16 +29,24 @@ function check(overrides: Partial<CheckResult> = {}): CheckResult {
 }
 
 describe('labelsFor', () => {
+  it('follows the language of the interface (S9.2)', async () => {
+    await i18n.changeLanguage('de')
+    try {
+      expect(labelsFor('BMF').FINDING).toBe('Gelistet')
+    } finally {
+      await i18n.changeLanguage('en')
+    }
+  })
+
   it('uses the BMF words for the BMF list and the VIES words otherwise', () => {
-    expect(labelsFor('BMF')).toBe(BMF_LABELS)
-    expect(labelsFor('VIES')).toBe(VIES_LABELS)
-    expect(labelsFor('bmf')).toBe(BMF_LABELS)
+    expect(labelsFor('bmf')).toEqual(labelsFor('BMF'))
+    expect(labelsFor('BMF').OK).toBe('Not listed')
+    expect(labelsFor('VIES').OK).toBe('Valid')
     expect(labelsFor('BMF').FINDING).toBe('Listed')
     expect(labelsFor('VIES').FINDING).toBe('Invalid')
   })
 
   it('uses the HFU words for the HFU list: listed is good there', () => {
-    expect(labelsFor('HFU')).toBe(HFU_LABELS)
     expect(labelsFor('HFU').OK).toBe('Listed')
     expect(labelsFor('HFU').FINDING).toBe('Not listed')
   })
@@ -90,7 +94,7 @@ describe('Firmenbuch results', () => {
   }
 
   it('uses the register words', () => {
-    expect(labelsFor('FIRMENBUCH')).toBe(FIRMENBUCH_LABELS)
+    expect(labelsFor('FIRMENBUCH').OK).toBe('Registered')
     expect(statusLabel(check({ source: 'FIRMENBUCH', register_details: register }))).toBe('Registered')
   })
 
@@ -135,7 +139,7 @@ describe('GISA results', () => {
   }
 
   it('uses the licence words', () => {
-    expect(labelsFor('GISA')).toBe(GISA_LABELS)
+    expect(labelsFor('GISA').OK).toBe('Active licence')
     expect(statusLabel(check({ source: 'GISA', licences: [licence] }))).toBe('Active licence')
   })
 

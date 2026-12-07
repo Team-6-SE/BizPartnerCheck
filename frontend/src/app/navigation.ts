@@ -12,9 +12,11 @@ import {
 } from 'lucide-react'
 
 import { ORG_ADMIN_ROLE } from '@/auth/roles'
+import type { en } from '@/i18n/en'
 
 export type NavItem = {
-  title: string
+  /** Key under nav.items (S9.2). */
+  title: keyof typeof en.nav.items
   url: string
   icon: LucideIcon
   /** Only exact match marks the item active (for "/"). */
@@ -24,36 +26,37 @@ export type NavItem = {
 }
 
 export type NavGroup = {
-  title: string
+  /** Key under nav.groups. */
+  title: keyof typeof en.nav.groups
   items: NavItem[]
 }
 
 /** All screens of the web app (SRS 3.1.1). "Partners" and "Security Log" work so far. */
 export const navigation: NavGroup[] = [
   {
-    title: 'Checks',
+    title: 'checks',
     items: [
-      { title: 'Dashboard', url: '/', icon: LayoutDashboardIcon, end: true },
-      { title: 'New Check', url: '/checks/new', icon: SearchCheckIcon },
-      { title: 'History', url: '/checks', icon: HistoryIcon, end: true },
+      { title: 'dashboard', url: '/', icon: LayoutDashboardIcon, end: true },
+      { title: 'newCheck', url: '/checks/new', icon: SearchCheckIcon },
+      { title: 'history', url: '/checks', icon: HistoryIcon, end: true },
     ],
   },
   {
-    title: 'Partners',
-    items: [{ title: 'Partners', url: '/partners', icon: Building2Icon }],
+    title: 'partners',
+    items: [{ title: 'partners', url: '/partners', icon: Building2Icon }],
   },
   {
-    title: 'Organization',
+    title: 'organization',
     items: [
-      { title: 'API Tokens', url: '/settings/api-tokens', icon: KeyRoundIcon },
-      { title: 'Users', url: '/settings/users', icon: UsersIcon },
-      { title: 'Settings', url: '/settings/organization', icon: Settings2Icon },
-      { title: 'Security Log', url: '/settings/security-log', icon: ScrollTextIcon, role: ORG_ADMIN_ROLE },
+      { title: 'apiTokens', url: '/settings/api-tokens', icon: KeyRoundIcon },
+      { title: 'users', url: '/settings/users', icon: UsersIcon },
+      { title: 'settings', url: '/settings/organization', icon: Settings2Icon },
+      { title: 'securityLog', url: '/settings/security-log', icon: ScrollTextIcon, role: ORG_ADMIN_ROLE },
     ],
   },
   {
-    title: 'Platform',
-    items: [{ title: 'Organizations', url: '/admin/organizations', icon: ShieldIcon }],
+    title: 'platform',
+    items: [{ title: 'organizations', url: '/admin/organizations', icon: ShieldIcon }],
   },
 ]
 

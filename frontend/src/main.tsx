@@ -4,6 +4,8 @@ import { createRoot } from 'react-dom/client'
 import { AuthProvider } from 'react-oidc-context'
 
 import './index.css'
+// Before the app, so the first render is already in the right language.
+import './i18n'
 import App from './App.tsx'
 import { rememberSignIn, safeReturnPath, userManager, type SignInState } from './auth/oidc'
 import { initTheme } from './lib/theme'

@@ -15,10 +15,12 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useTranslation } from 'react-i18next'
 
 export function DashboardPage() {
   // The partner count is real; everything about checks comes later.
   const [partnerCount, setPartnerCount] = useState<number | null | 'error'>(null)
+  const { t } = useTranslation()
 
   useEffect(() => {
     let cancelled = false
@@ -33,12 +35,12 @@ export function DashboardPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Dashboard"
-        description="Start a new partner check and see your latest results."
+        title={t('dashboard.title')}
+        description={t('dashboard.description')}
         actions={
           <Button nativeButton={false} render={<Link to="/checks/new" viewTransition />}>
             <SearchCheckIcon data-icon="inline-start" />
-            New Check
+            {t('newCheck.title')}
           </Button>
         }
       />
@@ -46,7 +48,7 @@ export function DashboardPage() {
       <div className="grid gap-4 sm:grid-cols-3">
         <Card size="sm">
           <CardHeader>
-            <CardDescription>Partners</CardDescription>
+            <CardDescription>{t('partners.title')}</CardDescription>
           </CardHeader>
           <CardContent>
             {partnerCount === null ? (
@@ -59,27 +61,27 @@ export function DashboardPage() {
           </CardContent>
           <CardFooter>
             <Button variant="link" size="sm" className="px-0" nativeButton={false} render={<Link to="/partners" viewTransition />}>
-              Manage Partners
+              {t('dashboard.managePartners')}
               <ArrowRightIcon data-icon="inline-end" />
             </Button>
           </CardFooter>
         </Card>
-        <StatCard label="Checks This Month" />
-        <StatCard label="Needs Attention" />
+        <StatCard label={t('dashboard.checksThisMonth')} />
+        <StatCard label={t('dashboard.needsAttention')} />
       </div>
 
       <Card>
         <CardHeader>
           <CardTitle>
-            <h2>Recent Checks</h2>
+            <h2>{t('dashboard.recent')}</h2>
           </CardTitle>
-          <CardDescription>The latest check runs of your organization.</CardDescription>
+          <CardDescription>{t('dashboard.recentHint')}</CardDescription>
         </CardHeader>
         <CardContent>
           <ComingSoon
             icon={HistoryIcon}
-            title="No Checks Yet"
-            description="Checks against VIES, the BMF list, the HFU list, the Firmenbuch and GISA are coming soon."
+            title={t('dashboard.noChecks')}
+            description={t('dashboard.noChecksHint')}
           />
         </CardContent>
       </Card>
@@ -88,6 +90,7 @@ export function DashboardPage() {
 }
 
 function StatCard({ label }: { label: string }) {
+  const { t } = useTranslation()
   return (
     <Card size="sm">
       <CardHeader>
@@ -97,7 +100,7 @@ function StatCard({ label }: { label: string }) {
         <p className="font-heading text-2xl font-semibold text-muted-foreground">–</p>
       </CardContent>
       <CardFooter>
-        <span className="text-sm text-muted-foreground">Coming soon</span>
+        <span className="text-sm text-muted-foreground">{t('common.comingSoon')}</span>
       </CardFooter>
     </Card>
   )

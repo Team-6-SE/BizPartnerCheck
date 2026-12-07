@@ -1,4 +1,4 @@
-import { ChevronsUpDownIcon, KeyRoundIcon, LanguagesIcon, LogOutIcon } from 'lucide-react'
+import { CheckIcon, ChevronsUpDownIcon, KeyRoundIcon, LanguagesIcon, LogOutIcon } from 'lucide-react'
 import { useAuth } from 'react-oidc-context'
 import { Link, useLocation } from 'react-router'
 
@@ -14,7 +14,6 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import {
@@ -30,6 +29,8 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from '@/components/ui/sidebar'
+import { useTranslation } from 'react-i18next'
+import { currentLanguage, LANGUAGES, setLanguage } from '@/i18n'
 
 function initials(name: string): string {
   const parts = name.split(/[\s@.]+/).filter(Boolean)
@@ -38,6 +39,8 @@ function initials(name: string): string {
 
 export function AppSidebar() {
   const auth = useAuth()
+  const { t, i18n } = useTranslation()
+  const language = currentLanguage(i18n.resolvedLanguage)
   const profile = auth.user?.profile
   const email = profile?.email ?? ''
   const name = profile?.name || [profile?.given_name, profile?.family_name].filter(Boolean).join(' ') || email
@@ -63,7 +66,7 @@ export function AppSidebar() {
       <SidebarContent>
         {navigation.map((group) => (
           <SidebarGroup key={group.title}>
-            <SidebarGroupLabel>{group.title}</SidebarGroupLabel>
+            <SidebarGroupLabel>{t(`nav.groups.${group.title}`)}</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
                 {group.items.map((item) => {
@@ -73,10 +76,10 @@ export function AppSidebar() {
                       <SidebarMenuButton
                         render={<Link to={item.url} viewTransition aria-current={active ? 'page' : undefined} />}
                         isActive={active}
-                        tooltip={item.title}
+                        tooltip={t(`nav.items.${item.title}`)}
                       >
                         <item.icon />
-                        <span>{item.title}</span>
+                        <span>{t(`nav.items.${item.title}`)}</span>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   )
@@ -115,7 +118,7 @@ export function AppSidebar() {
                     render={<a href={ACCOUNT_URL} target="_blank" rel="noopener noreferrer" />}
                   >
                     <KeyRoundIcon />
-                    Account and Password
+                    {t('nav.account')}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() => {
@@ -127,16 +130,26 @@ export function AppSidebar() {
                     }}
                   >
                     <LogOutIcon />
-                    Sign Out
+                    {t('nav.signOut')}
                   </DropdownMenuItem>
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
                 <DropdownMenuGroup>
-                  <DropdownMenuItem disabled>
-                    <LanguagesIcon />
-                    Deutsch / English
-                    <DropdownMenuShortcut>Soon</DropdownMenuShortcut>
-                  </DropdownMenuItem>
+                  <DropdownMenuLabel className="flex items-center gap-2">
+                    <LanguagesIcon className="size-4" aria-hidden />
+                    {t('common.language')}
+                  </DropdownMenuLabel>
+                  {LANGUAGES.map((value) => (
+                    <DropdownMenuItem
+                      key={value}
+                      lang={value}
+                      aria-current={value === language ? 'true' : undefined}
+                      onClick={() => void setLanguage(value)}
+                    >
+                      {t(`common.languages.${value}`)}
+                      {value === language && <CheckIcon className="ml-auto" aria-hidden />}
+                    </DropdownMenuItem>
+                  ))}
                 </DropdownMenuGroup>
               </DropdownMenuContent>
             </DropdownMenu>

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { CheckRun } from '@/api/check-runs'
 import type { CheckResult } from '@/api/partners'
-import { DISCLAIMER, dataAge, duration, latestOverallOf, LEVEL_TITLES, resultKind } from '@/lib/overall-result'
+import { dataAge, disclaimer, duration, latestOverallOf, levelTitle, resultKind } from '@/lib/overall-result'
 
 function check(fields: Partial<CheckResult>): CheckResult {
   return {
@@ -53,11 +53,11 @@ describe('resultKind', () => {
   })
 })
 
-describe('LEVEL_TITLES', () => {
+describe('levelTitle', () => {
   it('names every level in words, not colour alone', () => {
-    expect(LEVEL_TITLES.RED).toBe('Red: problem found')
-    expect(LEVEL_TITLES.YELLOW).toBe('Yellow: not confirmed')
-    expect(LEVEL_TITLES.GREEN).toBe('Green: no problems found')
+    expect(levelTitle('RED')).toBe('Red: problem found')
+    expect(levelTitle('YELLOW')).toBe('Yellow: not confirmed')
+    expect(levelTitle('GREEN')).toBe('Green: no problems found')
   })
 })
 
@@ -85,9 +85,9 @@ describe('latestOverallOf', () => {
   })
 })
 
-describe('DISCLAIMER', () => {
+describe('disclaimer', () => {
   it('is the same text the backend sends with every result', () => {
-    expect(DISCLAIMER).toBe(
+    expect(disclaimer()).toBe(
       'This result is information only. It shows what the official sources said at the time of the check. ' +
         'The decision whether to work with this partner stays with you.',
     )

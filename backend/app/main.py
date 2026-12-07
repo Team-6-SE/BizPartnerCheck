@@ -1,10 +1,11 @@
 import contextlib
+import json
 import logging
 from collections.abc import AsyncIterator
 
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from sqlalchemy.exc import OperationalError
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -24,6 +25,12 @@ from app.checks.licences import router as trades_router
 from app.checks.notes import router as notes_router
 from app.db.session import SessionLocal
 from app.errors import error_body
+from app.i18n import (
+    language_from_header,
+    reset_language,
+    set_language,
+    translate_answer,
+)
 from app.organization.data import retention_schedule
 from app.organization.router import router as organization_router
 from app.platform.router import router as platform_admin_router
@@ -89,6 +96,43 @@ async def require_bearer_token(request: Request, call_next):
                 headers={"WWW-Authenticate": "Bearer"},
             )
     return await call_next(request)
+
+
+@app.middleware("http")
+async def answer_in_language(request: Request, call_next):
+    """S9.2: the language of the request (Accept-Language) for everything people read.
+
+    Added last, so it runs first: also the 401 above and every error is translated.
+    Evidence records stay as stored: their hash covers the English text."""
+    language = language_from_header(request.headers.get("accept-language"))
+    token = set_language(language)
+    try:
+        response = await call_next(request)
+    finally:
+        reset_language(token)
+    if (
+        language == "en"
+        or "/evidence" in request.url.path
+        or not response.headers.get("content-type", "").startswith("application/json")
+    ):
+        return response
+    body = b"".join([chunk async for chunk in response.body_iterator])
+    try:
+        data = json.loads(body)
+    except ValueError:
+        data = None
+    if data is not None:
+        body = json.dumps(translate_answer(data, language), ensure_ascii=False).encode()
+    headers = {
+        k: v for k, v in response.headers.items() if k.lower() != "content-length"
+    }
+    headers["content-language"] = language
+    return Response(
+        content=body,
+        status_code=response.status_code,
+        headers=headers,
+        media_type=response.media_type,
+    )
 
 
 @app.exception_handler(StarletteHTTPException)

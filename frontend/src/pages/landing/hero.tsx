@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 import { BarsIcon, DocumentIcon, EuFlagIcon, MinistryIcon } from './register-icons'
 
 import globeLandUrl from '../../assets/landing/globe-land.txt?url'
+import { useTranslation } from 'react-i18next'
 
 /** The reference picture is 1280 × 720; the scene keeps its proportions. */
 const SCENE_W = 1280
@@ -585,11 +586,12 @@ function FrontLayer() {
 export function Hero() {
   const hero = useRef<HTMLElement>(null)
   useHeroLayout(hero)
+  const { t } = useTranslation()
   const pose = useHeroMotion(hero)
 
   return (
     <header ref={hero} className="lp-hero">
-      <h1 className="sr-only">BizPartnerCheck: check business partners against official registers</h1>
+      <h1 className="sr-only">{t('landing.heroHeading')}</h1>
 
       <Globe hero={hero} />
 
@@ -642,13 +644,13 @@ export function Hero() {
 
       <div className="lp-cta-wrap">
         <Link to="/register" viewTransition className="lp-cta">
-          Get Started
+          {t('landing.getStarted')}
           <ArrowRightIcon aria-hidden="true" />
         </Link>
       </div>
 
       <div className="lp-scroll">
-        <a href="#about" aria-label="Learn more about BizPartnerCheck">
+        <a href="#about" aria-label={t('landing.learnMore')}>
           <ArrowDownIcon aria-hidden="true" />
         </a>
       </div>
