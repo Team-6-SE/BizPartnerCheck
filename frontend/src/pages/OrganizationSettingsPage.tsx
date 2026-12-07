@@ -5,6 +5,7 @@ import { ApiError } from '@/api/client'
 import { getOrganization, updateOrganizationVatNumber, type Organization } from '@/api/organization'
 import { ORG_ADMIN_ROLE, useRoles } from '@/auth/roles'
 import { AppearanceSettings } from '@/components/appearance-settings'
+import { DataRetentionSettings } from '@/components/data-retention'
 import { PageHeader } from '@/components/page-header'
 import { VideoGuidesSettings } from '@/components/video-guides'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -175,6 +176,8 @@ export function OrganizationSettingsPage() {
           )}
         </form>
       </Card>
+
+      {organization && <DataRetentionSettings organization={organization} isOrgAdmin={isOrgAdmin} />}
 
       <p className="sr-only" role="status" aria-live="polite">
         {announcement}

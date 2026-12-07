@@ -40,6 +40,9 @@ from app.db.session import engine, get_db
 os.environ["SECURITY_EVENTS_SYNC_SECONDS"] = "0"
 # No background import of the BMF list while testing (app/bmf/background.py).
 os.environ["BMF_IMPORT_INTERVAL_SECONDS"] = "0"
+# No background retention job while testing (app/organization/data.py).
+os.environ["RETENTION_INTERVAL_SECONDS"] = "0"
+os.environ.pop("EVIDENCE_RETENTION_YEARS", None)
 # Tests do not close interrupted check runs in the real database at startup.
 os.environ["CHECK_RUN_STARTUP_CLEANUP"] = "0"
 # Check runs ask the Firmenbuch only when it is set up; tests that need it say so.

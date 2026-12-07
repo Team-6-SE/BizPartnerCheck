@@ -24,6 +24,7 @@ from app.checks.licences import router as trades_router
 from app.checks.notes import router as notes_router
 from app.db.session import SessionLocal
 from app.errors import error_body
+from app.organization.data import retention_schedule
 from app.organization.router import router as organization_router
 from app.platform.router import router as platform_admin_router
 from app.partners.name_search import router as register_search_router
@@ -57,7 +58,8 @@ async def lifespan(app_: FastAPI) -> AsyncIterator[None]:
         )
     # Runs left "running" by a stopped process are closed as incomplete (T5.1.5).
     await run_in_threadpool(close_stale_runs_at_startup, SessionLocal)
-    async with security_event_sync(app_), bmf_import_schedule():
+    # Retention (S6.5): checks older than EVIDENCE_RETENTION_YEARS are deleted daily.
+    async with security_event_sync(app_), bmf_import_schedule(), retention_schedule():
         yield
 
 

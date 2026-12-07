@@ -10,23 +10,14 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
-from sqlalchemy import delete, func, select, text
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.auth import PlatformAdmin
-from app.db.models import (
-    ApiIdempotencyKey,
-    ApiToken,
-    CheckNote,
-    CheckResult,
-    CheckRun,
-    EvidenceRecord,
-    Organization,
-    Partner,
-    SecurityEvent,
-)
+from app.db.models import ApiToken, CheckRun, Organization
 from app.db.session import get_db
 from app.errors import api_error
+from app.organization.data import delete_organization_data
 from app.security.events import EventType, record_event
 from app.users.directory import KeycloakDirectory, get_directory
 
@@ -167,28 +158,10 @@ def delete_organization(
             "organization_has_running_checks",
             "Wait until all checks have finished.",
         )
-    partner_ids = select(Partner.id).where(Partner.organization_id == organization_id)
-    run_ids = select(CheckRun.id).where(CheckRun.organization_id == organization_id)
-    db.execute(
-        delete(CheckResult).where(
-            (CheckResult.partner_id.in_(partner_ids))
-            | (CheckResult.run_id.in_(run_ids))
-        )
-    )
-    db.execute(text("SET LOCAL bizpartnercheck.allow_evidence_delete = 'on'"))
-    db.execute(
-        delete(EvidenceRecord).where(EvidenceRecord.organization_id == organization_id)
-    )
-    db.execute(
-        delete(ApiIdempotencyKey).where(
-            ApiIdempotencyKey.organization_id == organization_id
-        )
-    )
-    # Notes (S6.4) point to the runs, so they go before the runs.
-    db.execute(delete(CheckNote).where(CheckNote.organization_id == organization_id))
-    db.execute(delete(CheckRun).where(CheckRun.organization_id == organization_id))
-    db.execute(delete(Partner).where(Partner.organization_id == organization_id))
-    db.execute(delete(ApiToken).where(ApiToken.organization_id == organization_id))
+    # The same deletion as when an organisation admin deletes the organisation (S6.5):
+    # runs, results, evidence records, notes (before the runs), partners, tokens and
+    # the security log.
+    delete_organization_data(db, organization_id)
     record_event(
         db,
         organization_id=None,
@@ -197,11 +170,6 @@ def delete_organization(
         summary=f"Organization {org.name} deleted.",
         subject_id=str(org.id),
         details={"organization_id": str(org.id), "organization_name": org.name},
-    )
-    # Required by append-only trigger; transaction local, not global.
-    db.execute(text("SET LOCAL bizpartnercheck.allow_security_event_delete = 'on'"))
-    db.execute(
-        delete(SecurityEvent).where(SecurityEvent.organization_id == organization_id)
     )
     db.delete(org)
     db.commit()
