@@ -6,6 +6,7 @@ import * as results from './en/results'
 import * as settings from './en/settings'
 import * as admin from './en/admin'
 import * as landing from './en/landing'
+import * as legal from './en/legal'
 
 export const en = {
   ...common,
@@ -15,4 +16,5 @@ export const en = {
   ...settings,
   ...admin,
   ...landing,
+  ...legal,
 }

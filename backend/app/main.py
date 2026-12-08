@@ -16,7 +16,7 @@ from app.adapters.fake import check_adapter_settings
 from app.auth import AuthenticatedUser, get_current_user, require_business_role
 from app.bmf.background import bmf_import_schedule
 from app.bmf.router import router as bmf_admin_router
-from app.checks.overall import Rules
+from app.checks.overall import DISCLAIMER, Rules
 from app.checks.api import router as check_api_router
 from app.checks.router import router as runs_router
 from app.checks.runs import close_stale_runs_at_startup
@@ -29,6 +29,7 @@ from app.i18n import (
     language_from_header,
     reset_language,
     set_language,
+    translate,
     translate_answer,
 )
 from app.organization.data import retention_schedule
@@ -70,7 +71,22 @@ async def lifespan(app_: FastAPI) -> AsyncIterator[None]:
         yield
 
 
-app = FastAPI(title="BizPartnerCheck API", version="1.0.0", lifespan=lifespan)
+# T9.4.3: the API documentation shows the same disclaimer as the result screen and the PDF.
+API_DESCRIPTION = f"""Checks business partners against official registers and lists.
+
+**Disclaimer:** {DISCLAIMER}
+
+**Haftungsausschluss:** {translate(DISCLAIMER, "de")}
+
+Imprint, privacy notice and terms of use: `/imprint`, `/privacy` and `/terms` in the web app.
+"""
+
+app = FastAPI(
+    title="BizPartnerCheck API",
+    version="1.0.0",
+    description=API_DESCRIPTION,
+    lifespan=lifespan,
+)
 
 REQUEST_PARTS = {"body", "path", "query", "header", "cookie"}
 API_PREFIX = "/api/v1"

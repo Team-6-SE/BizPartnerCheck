@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 
+import { LegalLinks } from '@/components/legal-links'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Spinner } from '@/components/ui/spinner'
 
@@ -45,6 +46,7 @@ export function FullPageMessage({
           </CardContent>
         )}
       </Card>
+      <LegalLinks />
     </main>
   )
 }

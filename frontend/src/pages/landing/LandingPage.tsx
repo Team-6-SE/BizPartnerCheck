@@ -10,6 +10,7 @@ import {
 import { Link } from 'react-router'
 
 import { signIn } from '@/auth/oidc'
+import { LegalLinks } from '@/components/legal-links'
 
 import { GlassCube, Hero } from './hero'
 import { BarsIcon, BookIcon, EuFlagIcon, HardHatIcon, MinistryIcon } from './register-icons'
@@ -332,7 +333,10 @@ export function LandingPage() {
         </section>
       </main>
 
-      <footer className="lp-footer">{t('landing.footer')}</footer>
+      <footer className="lp-footer">
+        <p>{t('landing.footer')}</p>
+        <LegalLinks className="lp-legal" />
+      </footer>
     </div>
   )
 }

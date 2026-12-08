@@ -1295,6 +1295,12 @@
   background: #eceefb;
 }
 
+.lp-footer .lp-legal {
+  margin-top: 10px;
+  color: inherit;
+  font-size: inherit;
+}
+
 .landing :focus-visible {
   outline: 2px solid var(--lp-indigo);
   outline-offset: 3px;
