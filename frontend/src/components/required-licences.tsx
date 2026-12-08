@@ -3,28 +3,27 @@ import { CircleCheckIcon, CircleHelpIcon, CircleXIcon } from 'lucide-react'
 import type { RequiredLicence } from '@/api/check-runs'
 import { requiredSummary } from '@/lib/required-licences'
 import { cn } from '@/lib/utils'
+import { useTranslation } from 'react-i18next'
 
 /** S4.7: the trades the job needs, each held / missing / unknown (icon + word, never colour alone). */
 
 const STATE = {
   held: {
-    word: 'Held',
     Icon: CircleCheckIcon,
     icon: 'text-emerald-700 dark:text-emerald-400',
   },
   missing: {
-    word: 'Missing',
     Icon: CircleXIcon,
     icon: 'text-destructive',
   },
   unknown: {
-    word: 'Unknown',
     Icon: CircleHelpIcon,
     icon: 'text-amber-700 dark:text-amber-400',
   },
 } as const
 
 export function RequiredLicences({ items, waiting = false }: { items: RequiredLicence[]; waiting?: boolean }) {
+  const { t } = useTranslation()
   if (!items.length) return null
   const missing = items.some((item) => item.state === 'missing')
   return (
@@ -37,10 +36,10 @@ export function RequiredLicences({ items, waiting = false }: { items: RequiredLi
     >
       <div className="flex flex-col gap-1">
         <h2 id="required-title" className="font-heading text-lg font-semibold">
-          Required licences
+          {t('requiredLicences.title')}
         </h2>
         <p className="text-sm text-muted-foreground">
-          {waiting ? 'Compared with GISA once its answer is in.' : requiredSummary(items)}
+          {waiting ? t('requiredLicences.waitingForGisa') : requiredSummary(items)}
         </p>
       </div>
       <ul className="flex flex-col divide-y">
@@ -54,7 +53,7 @@ export function RequiredLicences({ items, waiting = false }: { items: RequiredLi
                   <span className="font-medium">{item.name}</span>{' '}
                   <span className="text-muted-foreground">({item.label})</span>
                   <span className="sr-only">:</span>{' '}
-                  <span className={cn('font-medium', state.icon)}>{waiting ? 'Waiting' : state.word}</span>
+                  <span className={cn('font-medium', state.icon)}>{waiting ? t('requiredLicences.waiting') : t(`requiredLicences.state.${item.state}`)}</span>
                 </p>
                 {!waiting && <p className="text-sm text-muted-foreground text-pretty">{item.explanation}</p>}
                 {!waiting &&

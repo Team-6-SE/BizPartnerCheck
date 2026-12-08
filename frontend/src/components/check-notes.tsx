@@ -2,7 +2,7 @@ import { useEffect, useId, useState, type FormEvent } from 'react'
 import { MessageSquareTextIcon } from 'lucide-react'
 
 import { ApiError } from '@/api/client'
-import { addNote, authorText, DECISION_LABELS, listNotes, type CheckNote, type NoteDecision } from '@/api/notes'
+import { addNote, authorText, decisionLabel, listNotes, type CheckNote, type NoteDecision } from '@/api/notes'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -10,8 +10,10 @@ import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
+import { useTranslation } from 'react-i18next'
+import { useFormat } from '@/i18n/format'
+import i18n from '@/i18n'
 
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 const MAX_TEXT = 2000
 
 const DECISION_VARIANT: Record<NoteDecision, 'default' | 'destructive' | 'secondary'> = {
@@ -27,6 +29,8 @@ const DECISION_VARIANT: Record<NoteDecision, 'default' | 'destructive' | 'second
  */
 export function CheckNotes({ runId, mayWrite }: { runId: string; mayWrite: boolean }) {
   const id = useId()
+  const { t } = useTranslation()
+  const format = useFormat()
   const [notes, setNotes] = useState<CheckNote[] | null>(null)
   const [loadError, setLoadError] = useState('')
   const [decision, setDecision] = useState<NoteDecision | ''>('')
@@ -40,7 +44,7 @@ export function CheckNotes({ runId, mayWrite }: { runId: string; mayWrite: boole
       .then((found) => setNotes(found))
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
-          setLoadError(error instanceof ApiError ? error.message : 'The notes could not be loaded.')
+          setLoadError(error instanceof ApiError ? error.message : i18n.t('notes.loadFailed'))
         }
       })
     return () => controller.abort()
@@ -50,7 +54,7 @@ export function CheckNotes({ runId, mayWrite }: { runId: string; mayWrite: boole
     event.preventDefault()
     if (saving) return
     if (!decision && !text.trim()) {
-      setSaveError('Please write a note or choose a decision.')
+      setSaveError(t('notes.empty'))
       return
     }
     setSaving(true)
@@ -61,7 +65,7 @@ export function CheckNotes({ runId, mayWrite }: { runId: string; mayWrite: boole
       setDecision('')
       setText('')
     } catch (error) {
-      setSaveError(error instanceof ApiError ? error.message : 'The note could not be saved. Please try again.')
+      setSaveError(error instanceof ApiError ? error.message : t('notes.saveFailed'))
     } finally {
       setSaving(false)
     }
@@ -71,11 +75,10 @@ export function CheckNotes({ runId, mayWrite }: { runId: string; mayWrite: boole
     <Card>
       <CardHeader>
         <CardTitle>
-          <h2>Notes and decisions</h2>
+          <h2>{t('notes.title')}</h2>
         </CardTitle>
         <CardDescription>
-          Your reasoning next to the evidence. Notes are stored apart from the result: the stored result and its hash
-          do not change, and notes cannot be edited or deleted later.
+          {t('notes.description')}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -87,23 +90,23 @@ export function CheckNotes({ runId, mayWrite }: { runId: string; mayWrite: boole
         {notes === null && !loadError && (
           <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
             <Spinner />
-            Loading notes…
+            {t('notes.loading')}
           </p>
         )}
-        {notes?.length === 0 && <p className="text-sm text-muted-foreground">No notes yet.</p>}
+        {notes?.length === 0 && <p className="text-sm text-muted-foreground">{t('notes.none')}</p>}
         {notes && notes.length > 0 && (
-          <ol aria-label="Notes" className="flex flex-col divide-y">
+          <ol aria-label={t('notes.list')} className="flex flex-col divide-y">
             {notes.map((note) => (
               <li key={note.id} className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                   {note.decision ? (
-                    <Badge variant={DECISION_VARIANT[note.decision]}>{DECISION_LABELS[note.decision]}</Badge>
+                    <Badge variant={DECISION_VARIANT[note.decision]}>{decisionLabel(note.decision)}</Badge>
                   ) : (
                     <MessageSquareTextIcon aria-hidden className="size-4 text-muted-foreground" />
                   )}
                   <span className="font-medium">{authorText(note.author)}</span>
                   <time dateTime={note.created_at} className="text-xs text-muted-foreground tabular-nums">
-                    {dateFormat.format(new Date(note.created_at))}
+                    {format.dateTime(note.created_at)}
                   </time>
                 </div>
                 {note.text && <p className="text-sm whitespace-pre-line text-pretty">{note.text}</p>}
@@ -116,21 +119,21 @@ export function CheckNotes({ runId, mayWrite }: { runId: string; mayWrite: boole
           <form onSubmit={handleSubmit} noValidate className="border-t pt-4">
             <FieldGroup>
               <Field>
-                <FieldLabel htmlFor={`${id}-decision`}>Decision</FieldLabel>
+                <FieldLabel htmlFor={`${id}-decision`}>{t('notes.decision')}</FieldLabel>
                 <NativeSelect
                   id={`${id}-decision`}
                   value={decision}
                   onChange={(event) => setDecision(event.target.value as NoteDecision | '')}
                   disabled={saving}
                 >
-                  <NativeSelectOption value="">No decision, only a note</NativeSelectOption>
-                  <NativeSelectOption value="APPROVED">Approved</NativeSelectOption>
-                  <NativeSelectOption value="REJECTED">Rejected</NativeSelectOption>
-                  <NativeSelectOption value="ON_HOLD">On hold</NativeSelectOption>
+                  <NativeSelectOption value="">{t('notes.noDecision')}</NativeSelectOption>
+                  <NativeSelectOption value="APPROVED">{decisionLabel('APPROVED')}</NativeSelectOption>
+                  <NativeSelectOption value="REJECTED">{decisionLabel('REJECTED')}</NativeSelectOption>
+                  <NativeSelectOption value="ON_HOLD">{decisionLabel('ON_HOLD')}</NativeSelectOption>
                 </NativeSelect>
               </Field>
               <Field data-invalid={saveError ? true : undefined}>
-                <FieldLabel htmlFor={`${id}-text`}>Note</FieldLabel>
+                <FieldLabel htmlFor={`${id}-text`}>{t('notes.note')}</FieldLabel>
                 <Textarea
                   id={`${id}-text`}
                   value={text}
@@ -139,7 +142,7 @@ export function CheckNotes({ runId, mayWrite }: { runId: string; mayWrite: boole
                     setText(event.target.value)
                     if (saveError) setSaveError('')
                   }}
-                  placeholder="Why did you decide this way?"
+                  placeholder={t('notes.placeholder')}
                   disabled={saving}
                   aria-invalid={saveError ? true : undefined}
                   aria-describedby={saveError ? `${id}-error` : undefined}
@@ -149,7 +152,7 @@ export function CheckNotes({ runId, mayWrite }: { runId: string; mayWrite: boole
               <div>
                 <Button type="submit" disabled={saving}>
                   {saving && <Spinner data-icon="inline-start" />}
-                  {saving ? 'Saving…' : 'Add note'}
+                  {saving ? t('common.saving') : t('notes.add')}
                 </Button>
               </div>
             </FieldGroup>

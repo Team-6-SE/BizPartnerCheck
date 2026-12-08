@@ -8,6 +8,7 @@ import { RequireAuth } from '@/auth/RequireAuth'
 import { FullPageMessage } from '@/components/full-page-message'
 import { Button } from '@/components/ui/button'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { useTranslation } from 'react-i18next'
 
 // Each page is loaded only when it is opened (smaller first download).
 const AppLayout = lazy(() => import('@/layouts/AppLayout').then((m) => ({ default: m.AppLayout })))
@@ -32,20 +33,21 @@ const UsersPage = lazy(() => import('@/pages/UsersPage').then((m) => ({ default:
 // Screens from SRS 3.1.1. "Partners" and "Security Log" are connected to the backend so far.
 function App() {
   const auth = useAuth()
+  const { t } = useTranslation()
 
   // Wait until the sign-in state is known (and a return from Keycloak is processed),
   // so the router starts on the page the user wanted.
   if (auth.isLoading) {
-    return <FullPageMessage title="Loading" description="Checking your sign-in…" busy />
+    return <FullPageMessage title={t('common.loading')} description={t('signIn.checking')} busy />
   }
   if (auth.error && !auth.isAuthenticated) {
     return (
       <FullPageMessage
-        title="Sign-In Problem"
-        description="The sign-in could not be completed: it was interrupted (for example by the back button) or the sign-in service is not reachable."
+        title={t('signIn.problemTitle')}
+        description={t('signIn.problem')}
       >
         <Button className="w-full" onClick={() => void signIn('/').catch(() => window.location.reload())}>
-          Try Again
+          {t('common.tryAgain')}
         </Button>
       </FullPageMessage>
     )

@@ -15,6 +15,9 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/c
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
+import { useTranslation } from 'react-i18next'
+import i18n from '@/i18n'
+import { LanguageSettings } from '@/components/language-settings'
 
 type LoadState =
   | { status: 'loading' }
@@ -22,13 +25,14 @@ type LoadState =
   | { status: 'error'; message: string }
 
 function errorMessage(error: unknown): string {
-  return error instanceof ApiError ? error.message : 'Something went wrong. Please try again.'
+  return error instanceof ApiError ? error.message : i18n.t('common.somethingWrong')
 }
 
 export function OrganizationSettingsPage() {
   const roles = useRoles()
   const isOrgAdmin = roles.has(ORG_ADMIN_ROLE)
   const id = useId()
+  const { t } = useTranslation()
 
   const [loadState, setLoadState] = useState<LoadState>({ status: 'loading' })
   const [reloadKey, setReloadKey] = useState(0)
@@ -72,7 +76,7 @@ export function OrganizationSettingsPage() {
       setLoadState({ status: 'ready', organization: updated })
       setSaved(true)
       setAnnouncement(
-        updated.vat_number ? `Own VAT number ${updated.vat_number} saved.` : 'Own VAT number removed.',
+        updated.vat_number ? t('settings.vatSaved', { vat: updated.vat_number }) : t('settings.vatRemoved'),
       )
     } catch (error) {
       setVatError(errorMessage(error))
@@ -85,18 +89,19 @@ export function OrganizationSettingsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Settings" description="How the app looks for you, and the details of your organization." />
+      <PageHeader title={t('settings.title')} description={t('settings.description')} />
 
       <AppearanceSettings />
+      <LanguageSettings />
       <VideoGuidesSettings />
 
       {loadState.status === 'error' && (
         <Alert variant="destructive">
-          <AlertTitle>Could Not Load the Settings</AlertTitle>
+          <AlertTitle>{t('settings.loadFailed')}</AlertTitle>
           <AlertDescription>{loadState.message}</AlertDescription>
           <AlertAction>
             <Button variant="outline" size="sm" onClick={() => setReloadKey((key) => key + 1)}>
-              Try Again
+              {t('common.tryAgain')}
             </Button>
           </AlertAction>
         </Alert>
@@ -105,12 +110,12 @@ export function OrganizationSettingsPage() {
       <Card aria-busy={loadState.status === 'loading'}>
         <CardHeader>
           <CardTitle>
-            <h2>Organization</h2>
+            <h2>{t('settings.organization')}</h2>
           </CardTitle>
           <CardDescription>
             {isOrgAdmin
-              ? 'Only organization admins can change these settings.'
-              : 'Only organization admins can change these settings. Ask an admin of your organization.'}
+              ? t('settings.adminsOnly')
+              : t('settings.askAdmin')}
           </CardDescription>
         </CardHeader>
         <form onSubmit={handleSubmit} noValidate>
@@ -120,11 +125,11 @@ export function OrganizationSettingsPage() {
             ) : (
               <FieldGroup>
                 <Field data-disabled>
-                  <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
+                  <FieldLabel htmlFor={`${id}-name`}>{t('settings.name')}</FieldLabel>
                   <Input id={`${id}-name`} value={organization?.name ?? ''} readOnly disabled />
                 </Field>
                 <Field data-invalid={vatError ? true : undefined} data-disabled={!isOrgAdmin || undefined}>
-                  <FieldLabel htmlFor={`${id}-vat`}>Own VAT Number</FieldLabel>
+                  <FieldLabel htmlFor={`${id}-vat`}>{t('settings.ownVat')}</FieldLabel>
                   <Input
                     ref={vatInputRef}
                     id={`${id}-vat`}
@@ -145,16 +150,15 @@ export function OrganizationSettingsPage() {
                     aria-describedby={vatError ? `${id}-vat-hint ${id}-vat-error` : `${id}-vat-hint`}
                   />
                   <FieldDescription id={`${id}-vat-hint`}>
-                    Sent to VIES with every VAT check, as the requester. VIES then returns a consultation
-                    number as proof of the check. Leave empty to check without one.
+                    {t('settings.ownVatHint')}
                   </FieldDescription>
                   <FieldError id={`${id}-vat-error`}>{vatError}</FieldError>
                 </Field>
                 <Field data-disabled>
-                  <FieldLabel htmlFor={`${id}-licences`}>Licence Presets</FieldLabel>
+                  <FieldLabel htmlFor={`${id}-licences`}>{t('settings.licencePresets')}</FieldLabel>
                   <Input id={`${id}-licences`} placeholder="Baumeister, Elektrotechnik…" disabled />
                   <FieldDescription>
-                    Licences that are pre-selected when you start a new check (coming soon).
+                    {t('settings.licencePresetsHint')}
                   </FieldDescription>
                 </Field>
               </FieldGroup>
@@ -165,12 +169,12 @@ export function OrganizationSettingsPage() {
               {saved && (
                 <span className="flex items-center gap-1 text-sm text-muted-foreground">
                   <CircleCheckIcon aria-hidden className="size-4 text-emerald-600 dark:text-emerald-400" />
-                  Saved
+                  {t('settings.saved')}
                 </span>
               )}
               <Button type="submit" disabled={saving || !organization || unchanged}>
                 {saving ? <Spinner data-icon="inline-start" /> : <SaveIcon data-icon="inline-start" />}
-                {saving ? 'Saving…' : 'Save Changes'}
+                {saving ? t('common.saving') : t('settings.saveChanges')}
               </Button>
             </CardFooter>
           )}
@@ -187,8 +191,9 @@ export function OrganizationSettingsPage() {
 }
 
 function SettingsSkeleton() {
+  const { t } = useTranslation()
   return (
-    <div className="flex flex-col gap-6" role="status" aria-label="Loading the settings…">
+    <div className="flex flex-col gap-6" role="status" aria-label={t('settings.loading')}>
       {[0, 1, 2].map((row) => (
         <div key={row} className="flex flex-col gap-2">
           <Skeleton className="h-4 w-28" />

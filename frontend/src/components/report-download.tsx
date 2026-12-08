@@ -6,11 +6,15 @@ import { ApiError } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Spinner } from '@/components/ui/spinner'
+import { currentLanguage } from '@/i18n'
+import { useTranslation } from 'react-i18next'
 
 /** S6.3: download the PDF proof report of a finished run, in German or English. */
 export function ReportDownload({ runId }: { runId: string }) {
   const id = useId()
-  const [language, setLanguage] = useState<ReportLanguage>('en')
+  const { t } = useTranslation()
+  // The PDF starts in the language of the interface (S9.2).
+  const [language, setLanguage] = useState<ReportLanguage>(currentLanguage)
   const [downloading, setDownloading] = useState(false)
   const [error, setError] = useState('')
 
@@ -27,7 +31,7 @@ export function ReportDownload({ runId }: { runId: string }) {
       link.click()
       setTimeout(() => URL.revokeObjectURL(url), 1000)
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'The report could not be downloaded. Please try again.')
+      setError(err instanceof ApiError ? err.message : t('report.failed'))
     } finally {
       setDownloading(false)
     }
@@ -37,7 +41,7 @@ export function ReportDownload({ runId }: { runId: string }) {
     <div className="flex flex-col items-end gap-1">
       <div className="flex items-center gap-2">
         <label htmlFor={`${id}-language`} className="sr-only">
-          Report language
+          {t('report.language')}
         </label>
         <NativeSelect
           id={`${id}-language`}
@@ -45,12 +49,12 @@ export function ReportDownload({ runId }: { runId: string }) {
           onChange={(event) => setLanguage(event.target.value as ReportLanguage)}
           disabled={downloading}
         >
-          <NativeSelectOption value="en">English</NativeSelectOption>
-          <NativeSelectOption value="de">Deutsch</NativeSelectOption>
+          <NativeSelectOption value="en">{t('common.languages.en')}</NativeSelectOption>
+          <NativeSelectOption value="de">{t('common.languages.de')}</NativeSelectOption>
         </NativeSelect>
         <Button variant="outline" onClick={() => void handleDownload()} disabled={downloading}>
           {downloading ? <Spinner data-icon="inline-start" /> : <DownloadIcon data-icon="inline-start" />}
-          {downloading ? 'Preparing…' : 'Download PDF'}
+          {downloading ? t('report.preparing') : t('report.download')}
         </Button>
       </div>
       {error && (

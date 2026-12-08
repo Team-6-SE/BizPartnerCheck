@@ -13,6 +13,7 @@ import httpx2 as httpx
 from fastapi import Depends, HTTPException, status
 
 from app.errors import api_error
+from app.i18n import current_language
 from app.security.keycloak_registration import (
     KeycloakRegistrationClient,
     KeycloakRegistrationError,
@@ -227,7 +228,11 @@ class KeycloakDirectory:
             "firstName": parts[0] if parts else "",
             "lastName": parts[1] if len(parts) > 1 else "",
             "requiredActions": ["VERIFY_EMAIL", "UPDATE_PASSWORD"],
-            "attributes": {"organization_id": [str(organization_id)]},
+            "attributes": {
+                "organization_id": [str(organization_id)],
+                # S9.2: Keycloak writes its e-mails in this language.
+                "locale": [current_language()],
+            },
         }
         created = self._request("POST", "/users", json=payload)
         location = created.headers.get("Location", "")

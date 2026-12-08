@@ -1,4 +1,5 @@
 import { request } from './client'
+import i18n from '@/i18n'
 
 /** A decision on a check (S6.4); null is a plain note. */
 export type NoteDecision = 'APPROVED' | 'REJECTED' | 'ON_HOLD'
@@ -12,16 +13,18 @@ export type CheckNote = {
   created_at: string
 }
 
-export const DECISION_LABELS: Record<NoteDecision, string> = {
-  APPROVED: 'Approved',
-  REJECTED: 'Rejected',
-  ON_HOLD: 'On hold',
+export function decisionLabel(decision: NoteDecision): string {
+  return i18n.t(`notes.decisions.${decision}`)
 }
 
 /** "Anna Muster (anna@example.com)", or what is known of the author. */
 export function authorText(author: CheckNote['author']): string {
   if (author.name && author.email) return `${author.name} (${author.email})`
-  return author.name || author.email || (author.type === 'api_token' ? 'API token' : `User ${author.id}`)
+  return (
+    author.name ||
+    author.email ||
+    (author.type === 'api_token' ? i18n.t('notes.apiToken') : i18n.t('notes.user', { id: author.id }))
+  )
 }
 
 /** The notes of a run, oldest first. */

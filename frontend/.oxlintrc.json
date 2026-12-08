@@ -3,6 +3,17 @@
   "plugins": ["react", "typescript", "oxc"],
   "rules": {
     "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
+    "react/only-export-components": ["warn", { "allowConstantExport": true }],
+    "react/jsx-no-literals": [
+      "error",
+      {
+        "noStrings": false,
+        "allowedStrings": [
+          "·", ":", "(", ")", "–", "—", "1", "2", "3",
+          "BizPartnerCheck", "VIES", "VIES:", "BMF", "HFU", "GISA", "Firmenbuch", "FN", ", FN",
+          "Muster Bau GmbH", "ATU12345678 / FN 123456a", "Website"
+        ]
+      }
+    ]
   }
 }

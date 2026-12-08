@@ -12,6 +12,7 @@ import uuid
 import httpx2 as httpx
 
 from app.auth import DEFAULT_ISSUER
+from app.i18n import current_language
 
 
 DEFAULT_CLIENT_ID = "bizpartnercheck-registration"
@@ -88,7 +89,11 @@ class KeycloakRegistrationClient:
             "requiredActions": ["VERIFY_EMAIL"],
             "firstName": name_parts[0],
             "lastName": name_parts[1] if len(name_parts) > 1 else "",
-            "attributes": {"organization_id": [str(organization_id)]},
+            "attributes": {
+                "organization_id": [str(organization_id)],
+                # S9.2: Keycloak writes its e-mails (verification, password) in this language.
+                "locale": [current_language()],
+            },
         }
 
         try:

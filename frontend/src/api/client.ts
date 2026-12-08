@@ -1,4 +1,5 @@
 import { getAccessToken, renewAccessToken, signIn, signedInMomentsAgo } from '@/auth/oidc'
+import i18n, { currentLanguage } from '@/i18n'
 
 /** An error the user can read. `code` comes from the backend, e.g. "duplicate_partner". */
 export class ApiError extends Error {
@@ -15,13 +16,14 @@ export class ApiError extends Error {
   }
 }
 
-const SERVER_UNAVAILABLE = 'The server is not reachable. Is the backend running?'
 const TIMEOUT_MS = 15_000
 
-const SESSION_ENDED = 'Your session has ended. Please sign in again.'
-const NO_ORGANIZATION = 'Your account is not assigned to an organisation. Please contact your administrator.'
+// Read when the error happens, so they are in the language of that moment (S9.2).
+const SERVER_UNAVAILABLE = () => i18n.t('apiErrors.unreachable')
+const SESSION_ENDED = () => i18n.t('apiErrors.sessionEnded')
+const NO_ORGANIZATION = () => i18n.t('apiErrors.noOrganization')
 // Shown instead of sending the user to Keycloak again and again (see docs/authentication.md).
-const SIGN_IN_NOT_ACCEPTED = 'The server does not accept your sign-in right now. Please try again in a moment.'
+const SIGN_IN_NOT_ACCEPTED = () => i18n.t('apiErrors.signInNotAccepted')
 
 /** Calls the backend with the user's token and returns the JSON answer. */
 export async function request<T>(path: string, init?: RequestInit, timeoutMs = TIMEOUT_MS): Promise<T> {
@@ -50,23 +52,23 @@ async function authorizedFetch(path: string, init: RequestInit | undefined, time
       if (response.status === 401) {
         // A brand-new token is refused: signing in again would not help.
         const error = await toApiError(response)
-        throw new ApiError(SIGN_IN_NOT_ACCEPTED, 401, error.code)
+        throw new ApiError(SIGN_IN_NOT_ACCEPTED(), 401, error.code)
       }
     }
   }
   if (response.status === 401) {
     const error = await toApiError(response)
-    if (signedInMomentsAgo()) throw new ApiError(SIGN_IN_NOT_ACCEPTED, 401, error.code)
+    if (signedInMomentsAgo()) throw new ApiError(SIGN_IN_NOT_ACCEPTED(), 401, error.code)
     signIn().catch(() => {
       // Keycloak not reachable: the message below is all the user can get.
     })
-    throw new ApiError(SESSION_ENDED, 401, error.code)
+    throw new ApiError(SESSION_ENDED(), 401, error.code)
   }
 
   if (!response.ok) {
     const error = await toApiError(response)
     if (response.status === 403 && error.code === 'no_organization') {
-      throw new ApiError(NO_ORGANIZATION, 403, error.code)
+      throw new ApiError(NO_ORGANIZATION(), 403, error.code)
     }
     throw error
   }
@@ -84,6 +86,8 @@ async function send(
       ...init,
       headers: {
         'Content-Type': 'application/json',
+        // The backend answers in this language (messages, explanations, reports).
+        'Accept-Language': currentLanguage(),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...init?.headers,
       },
@@ -94,9 +98,9 @@ async function send(
     })
   } catch (error) {
     if (error instanceof DOMException && error.name === 'TimeoutError') {
-      throw new ApiError('The server took too long to answer. Please try again.', 0)
+      throw new ApiError(i18n.t('apiErrors.timeout'), 0)
     }
-    throw new ApiError(SERVER_UNAVAILABLE, 0)
+    throw new ApiError(SERVER_UNAVAILABLE(), 0)
   }
 }
 
@@ -110,12 +114,12 @@ async function toApiError(response: Response): Promise<ApiError> {
 
   const detail = (body as { detail?: unknown } | null)?.detail
   if (detail && typeof detail === 'object' && 'message' in detail) {
-        const { message, code, field } = detail as { message: string; code?: string; field?: string }
+    const { message, code, field } = detail as { message: string; code?: string; field?: string }
     return new ApiError(message, response.status, code, field)
   }
   if (response.status >= 500) {
-    return new ApiError(SERVER_UNAVAILABLE, response.status)
+    return new ApiError(SERVER_UNAVAILABLE(), response.status)
   }
-  return new ApiError(`The request failed (${response.status}). Please try again.`, response.status)
+  return new ApiError(i18n.t('apiErrors.failed', { status: response.status }), response.status)
 }
 

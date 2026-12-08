@@ -9,7 +9,8 @@
     "lint": "oxlint",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "check:i18n": "node scripts/check-texts.mjs && vitest run src/i18n"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -17,10 +18,13 @@
     "@tailwindcss/vite": "^4.3.3",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.1",
+    "i18next": "^27.2.11",
+    "i18next-browser-languagedetector": "^8.3.1",
     "lucide-react": "^1.66.0",
     "oidc-client-ts": "^3.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-i18next": "^18.0.3",
     "react-oidc-context": "^3.3.1",
     "react-router": "^7.18.5",
     "tailwindcss": "^4.3.3",

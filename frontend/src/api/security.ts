@@ -1,27 +1,28 @@
 import { request, requestFile } from './client'
 
 /** Event types of the security log (backend: app/security/events.py). */
-export const SECURITY_EVENT_TYPES = {
-  SIGN_IN: 'Sign-in',
-  SIGN_IN_FAILED: 'Failed sign-in',
-  SIGN_OUT: 'Sign-out',
-  ACCOUNT_LOCKED: 'Account locked',
-  PASSWORD_CHANGED: 'Password changed',
-  PASSWORD_RESET_REQUESTED: 'Password reset requested',
-  MFA_ENABLED: 'Two-factor set up',
-  MFA_REMOVED: 'Two-factor removed',
-  USER_CREATED: 'User created',
-  USER_UPDATED: 'User changed',
-  USER_DELETED: 'User deleted',
-  ROLE_ASSIGNED: 'Role given',
-  ROLE_REMOVED: 'Role taken away',
-  API_TOKEN_CREATED: 'API token created',
-  API_TOKEN_REVOKED: 'API token revoked',
-  DATA_EXPORTED: 'Data exported',
-  CHECK_DECISION: 'Check decision',
-} as const
+/** Event types; their names are in the translations (securityLog.events). */
+export const SECURITY_EVENT_TYPES = [
+  'SIGN_IN',
+  'SIGN_IN_FAILED',
+  'SIGN_OUT',
+  'ACCOUNT_LOCKED',
+  'PASSWORD_CHANGED',
+  'PASSWORD_RESET_REQUESTED',
+  'MFA_ENABLED',
+  'MFA_REMOVED',
+  'USER_CREATED',
+  'USER_UPDATED',
+  'USER_DELETED',
+  'ROLE_ASSIGNED',
+  'ROLE_REMOVED',
+  'API_TOKEN_CREATED',
+  'API_TOKEN_REVOKED',
+  'DATA_EXPORTED',
+  'CHECK_DECISION',
+] as const
 
-export type SecurityEventType = keyof typeof SECURITY_EVENT_TYPES
+export type SecurityEventType = (typeof SECURITY_EVENT_TYPES)[number]
 
 export type SecurityEvent = {
   id: string

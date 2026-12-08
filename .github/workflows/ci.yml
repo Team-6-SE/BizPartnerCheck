@@ -69,6 +69,10 @@ jobs:
       - run: npm ci
       - name: Lint (oxlint)
         run: npm run lint
+      # S9.2: no hard-coded text, and every English text also in German (and the other way round).
+      # A missing German text also fails the type check below.
+      - name: Translations (German and English complete)
+        run: npm run check:i18n
       - name: Unit tests (Vitest)
         run: npm test
       - name: Type check and production build

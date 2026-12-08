@@ -11,16 +11,16 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { useTranslation } from 'react-i18next'
+import i18n from '@/i18n'
 
 const roles: UserRole[] = ['org-admin', 'checker', 'reviewer']
-const roleNames: Record<UserRole, string> = {
-  'org-admin': 'Org Admin', checker: 'Checker', reviewer: 'Reviewer',
-}
 function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : 'Something went wrong.'
+  return error instanceof Error ? error.message : i18n.t('common.somethingWrong')
 }
 
 export function UsersPage() {
+  const { t } = useTranslation()
   const roleSet = useRoles()
   const isOrgAdmin = roleSet.has('org-admin')
 
@@ -70,40 +70,40 @@ export function UsersPage() {
       await inviteMember(email, name, role)
       setEmail('')
       setName('')
-    }, 'Invitation sent. The link expires after seven days.')
+    }, t('users.invited'))
   }
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Users"
-        description="Invite colleagues, manage their roles and control access to your organisation."
+        title={t('users.title')}
+        description={t('users.description')}
         actions={isOrgAdmin ? <Button disabled={busy} onClick={() => void load()}>
-          <RefreshCwIcon data-icon="inline-start" /> Refresh
+          <RefreshCwIcon data-icon="inline-start" /> {t('users.refresh')}
         </Button> : undefined}
       />
       {!isOrgAdmin ? <Card><CardContent className="py-6">
-        Only organisation admins can manage users.
+        {t('users.adminsOnly')}
       </CardContent></Card> : <>
         <Card>
-          <CardHeader><CardTitle>Invite user</CardTitle>
-            <CardDescription>Send a seven-day email invitation through Keycloak.</CardDescription>
+          <CardHeader><CardTitle>{t('users.inviteTitle')}</CardTitle>
+            <CardDescription>{t('users.inviteHint')}</CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={submitInvite} className="grid gap-3 md:grid-cols-4">
-              <label className="grid gap-1 text-sm">Name
-                <Input value={name} onChange={(e) => setName(e.target.value)} required maxLength={255} placeholder="Full name" />
+              <label className="grid gap-1 text-sm">{t('users.name')}
+                <Input value={name} onChange={(e) => setName(e.target.value)} required maxLength={255} placeholder={t('users.namePlaceholder')} />
               </label>
-              <label className="grid gap-1 text-sm">Email
-                <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required maxLength={320} placeholder="colleague@company.at" />
+              <label className="grid gap-1 text-sm">{t('users.email')}
+                <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required maxLength={320} placeholder={t('users.emailPlaceholder')} />
               </label>
-              <label className="grid gap-1 text-sm">Role
+              <label className="grid gap-1 text-sm">{t('users.role')}
                 <NativeSelect value={role} onChange={(e) => setRole(e.target.value as UserRole)}>
-                  {roles.map((value) => <NativeSelectOption key={value} value={value}>{roleNames[value]}</NativeSelectOption>)}
+                  {roles.map((value) => <NativeSelectOption key={value} value={value}>{t(`users.roles.${value}`)}</NativeSelectOption>)}
                 </NativeSelect>
               </label>
               <div className="flex items-end"><Button disabled={busy} type="submit">
-                <MailPlusIcon data-icon="inline-start" /> Invite user
+                <MailPlusIcon data-icon="inline-start" /> {t('users.invite')}
               </Button></div>
             </form>
           </CardContent>
@@ -111,11 +111,11 @@ export function UsersPage() {
         {error && <div role="alert" className="rounded border border-red-300 p-3 text-sm text-red-700">{error}</div>}
         {message && <div role="status" className="rounded border p-3 text-sm">{message}</div>}
         <Card>
-          <CardHeader><CardTitle>Members</CardTitle>
-            <CardDescription>Users are limited to your organisation. The last active admin cannot be removed or demoted.</CardDescription>
+          <CardHeader><CardTitle>{t('users.members')}</CardTitle>
+            <CardDescription>{t('users.membersHint')}</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3">
-            {loading ? <p>Loading members…</p> : members.length === 0 ? <p>No members found.</p> :
+            {loading ? <p>{t('users.loading')}</p> : members.length === 0 ? <p>{t('users.none')}</p> :
               members.map((member) => <MemberRow
                 key={member.id}
                 member={member}
@@ -134,6 +134,7 @@ function MemberRow({ member, busy, onAction }: {
   busy: boolean
   onAction: (action: () => Promise<unknown>, success: string) => Promise<void>
 }) {
+  const { t } = useTranslation()
   const [selectedRole, setSelectedRole] = useState<UserRole>(member.role ?? 'checker')
   useEffect(() => setSelectedRole(member.role ?? 'checker'), [member.role])
 
@@ -142,26 +143,26 @@ function MemberRow({ member, busy, onAction }: {
       <div className="font-medium">{member.name || member.email}</div>
       <div className="truncate text-sm text-muted-foreground">{member.email}</div>
       <div className="text-xs text-muted-foreground">
-        {member.enabled ? 'Active' : 'Deactivated'} · {member.email_verified ? 'Email verified' : 'Invitation pending'}
+        {member.enabled ? t('users.active') : t('users.deactivated')} · {member.email_verified ? t('users.verified') : t('users.pending')}
       </div>
     </div>
-    <label className="grid gap-1 text-sm">Role
+    <label className="grid gap-1 text-sm">{t('users.role')}
       <NativeSelect disabled={busy} value={selectedRole} onChange={(e) => setSelectedRole(e.target.value as UserRole)}>
-        {roles.map((value) => <NativeSelectOption key={value} value={value}>{roleNames[value]}</NativeSelectOption>)}
+        {roles.map((value) => <NativeSelectOption key={value} value={value}>{t(`users.roles.${value}`)}</NativeSelectOption>)}
       </NativeSelect>
     </label>
     <div className="flex flex-wrap gap-2">
       <Button size="sm" variant="outline" disabled={busy || selectedRole === member.role}
-        onClick={() => void onAction(() => updateMemberRole(member.id, selectedRole), 'Role updated.')}>Save role</Button>
+        onClick={() => void onAction(() => updateMemberRole(member.id, selectedRole), t('users.roleUpdated'))}>{t('users.saveRole')}</Button>
       {!member.email_verified && <Button size="sm" variant="outline" disabled={busy}
-        onClick={() => void onAction(() => resendInvitation(member.id), 'Invitation resent.')}>Resend</Button>}
+        onClick={() => void onAction(() => resendInvitation(member.id), t('users.resent'))}>{t('users.resend')}</Button>}
       <Button size="sm" variant="outline" disabled={busy}
-        onClick={() => void onAction(() => updateMemberStatus(member.id, !member.enabled), 'Account status updated.')}>
-        {member.enabled ? 'Deactivate' : 'Activate'}
+        onClick={() => void onAction(() => updateMemberStatus(member.id, !member.enabled), t('users.statusUpdated'))}>
+        {member.enabled ? t('users.deactivate') : t('users.activate')}
       </Button>
       <Button size="sm" variant="outline" disabled={busy}
-        onClick={() => { if (window.confirm(`Remove ${member.email}? This cannot be undone.`)) void onAction(() => deleteMember(member.id), 'User removed.') }}>
-        Remove
+        onClick={() => { if (window.confirm(t('users.confirmRemove', { email: member.email }))) void onAction(() => deleteMember(member.id), t('users.removed')) }}>
+        {t('users.remove')}
       </Button>
     </div>
   </div>

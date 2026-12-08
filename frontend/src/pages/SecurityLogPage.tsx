@@ -33,11 +33,12 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { useTranslation } from 'react-i18next'
+import i18n from '@/i18n'
+import { useFormat } from '@/i18n/format'
 
 // Keycloak's account page, section "Signing in" (password and authenticator app).
 const SIGNING_IN_URL = `${ACCOUNT_URL}/account-security/signing-in`
-
-const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' })
 
 // Shown with a red badge: worth a second look.
 const WARNING_TYPES = new Set<string>(['SIGN_IN_FAILED', 'ACCOUNT_LOCKED', 'MFA_REMOVED'])
@@ -49,11 +50,11 @@ type LoadState =
   | { status: 'error'; message: string }
 
 function errorMessage(error: unknown): string {
-  return error instanceof ApiError ? error.message : 'Something went wrong. Please try again.'
+  return error instanceof ApiError ? error.message : i18n.t('securityLog.tryAgainError')
 }
 
 function isEventType(value: string | null): value is SecurityEventType {
-  return value !== null && value in SECURITY_EVENT_TYPES
+  return value !== null && (SECURITY_EVENT_TYPES as readonly string[]).includes(value)
 }
 
 /** "2026-11-05" → local midnight of that day. */
@@ -71,6 +72,7 @@ function endOfDay(value: string): Date | undefined {
 
 export function SecurityLogPage() {
   const roles = useRoles()
+  const { t } = useTranslation()
   const isOrgAdmin = roles.has(ORG_ADMIN_ROLE)
 
   // Filters live in the address, so a reload or a shared link shows the same entries.
@@ -79,7 +81,7 @@ export function SecurityLogPage() {
   const eventType = isEventType(typeParam) ? typeParam : undefined
   const fromDay = searchParams.get('from') ?? ''
   const toDay = searchParams.get('to') ?? ''
-  const rangeError = fromDay && toDay && fromDay > toDay ? '“From” must not be after “To”.' : ''
+  const rangeError = fromDay && toDay && fromDay > toDay ? t('securityLog.rangeInvalid') : ''
 
   const [events, setEvents] = useState<SecurityEvent[]>([])
   const [nextCursor, setNextCursor] = useState<string | null>(null)
@@ -113,7 +115,11 @@ export function SecurityLogPage() {
         setNextCursor(page.next_cursor)
         setSyncWarning(page.sync.ok ? null : page.sync.message)
         setLoadState({ status: 'ready' })
-        setAnnouncement(`${page.items.length}${page.next_cursor ? ' or more' : ''} entries shown.`)
+        setAnnouncement(
+          page.next_cursor
+            ? i18n.t('securityLog.shownMore', { count: page.items.length })
+            : i18n.t('securityLog.shown', { count: page.items.length }),
+        )
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return
@@ -141,7 +147,7 @@ export function SecurityLogPage() {
       const page = await listSecurityEvents(filters, nextCursor)
       setEvents((current) => [...current, ...page.items])
       setNextCursor(page.next_cursor)
-      setAnnouncement(`${page.items.length} older entries added.`)
+      setAnnouncement(t('securityLog.added', { count: page.items.length }))
     } catch (error) {
       setMoreError(errorMessage(error))
     } finally {
@@ -161,7 +167,7 @@ export function SecurityLogPage() {
       link.download = filename
       link.click()
       setTimeout(() => URL.revokeObjectURL(url), 1000)
-      setAnnouncement(`${filename} downloaded.`)
+      setAnnouncement(t('securityLog.downloaded', { filename }))
       // The export is an entry in the log itself: show it.
       setReloadKey((key) => key + 1)
     } catch (error) {
@@ -174,15 +180,15 @@ export function SecurityLogPage() {
   if (!isOrgAdmin || loadState.status === 'forbidden') {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader title="Security Log" description="Sign-ins, user and role changes, API tokens and exports." />
+        <PageHeader title={t('securityLog.title')} description={t('securityLog.shortDescription')} />
         <Empty className="border">
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <ShieldIcon />
             </EmptyMedia>
-            <EmptyTitle>Only for Organization Admins</EmptyTitle>
+            <EmptyTitle>{t('securityLog.adminsOnlyTitle')}</EmptyTitle>
             <EmptyDescription>
-              Ask an admin of your organization if you need to know who signed in or changed something.
+              {t('securityLog.adminsOnly')}
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
@@ -195,12 +201,12 @@ export function SecurityLogPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Security Log"
-        description="Who signed in or failed to, who changed users and roles, created or revoked API tokens and exported data — and when."
+        title={t('securityLog.title')}
+        description={t('securityLog.description')}
         actions={
           <Button variant="outline" onClick={() => void handleExport()} disabled={exporting || Boolean(rangeError)}>
             {exporting ? <Spinner data-icon="inline-start" /> : <DownloadIcon data-icon="inline-start" />}
-            {exporting ? 'Exporting…' : 'Export CSV'}
+            {exporting ? t('securityLog.exporting') : t('securityLog.exportCsv')}
           </Button>
         }
       />
@@ -208,7 +214,7 @@ export function SecurityLogPage() {
       {exportError && (
         <Alert variant="destructive">
           <TriangleAlertIcon />
-          <AlertTitle>Export Failed</AlertTitle>
+          <AlertTitle>{t('securityLog.exportFailed')}</AlertTitle>
           <AlertDescription>{exportError}</AlertDescription>
         </Alert>
       )}
@@ -217,11 +223,10 @@ export function SecurityLogPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <ShieldCheckIcon className="size-4 text-emerald-600 dark:text-emerald-400" aria-hidden />
-            <h2>Two-Factor Sign-In</h2>
+            <h2>{t('securityLog.mfaTitle')}</h2>
           </CardTitle>
           <CardDescription>
-            Admins confirm every sign-in with a one-time code from an authenticator app (for example
-            Microsoft or Google Authenticator). Other users can turn it on for their own account.
+            {t('securityLog.mfaHint')}
           </CardDescription>
           <CardAction>
             <Button
@@ -229,9 +234,9 @@ export function SecurityLogPage() {
               size="sm"
               render={<a href={SIGNING_IN_URL} target="_blank" rel="noopener noreferrer" />}
             >
-              Manage
+              {t('securityLog.manage')}
               <ExternalLinkIcon data-icon="inline-end" />
-              <span className="sr-only"> two-factor sign-in (opens in a new tab)</span>
+              <span className="sr-only">{t('securityLog.manageHint')}</span>
             </Button>
           </CardAction>
         </CardHeader>
@@ -240,34 +245,34 @@ export function SecurityLogPage() {
       <Card aria-busy={loadState.status === 'loading'}>
         <CardHeader>
           <CardTitle>
-            <h2>Entries</h2>
+            <h2>{t('securityLog.entries')}</h2>
           </CardTitle>
-          <CardDescription>Your organization only, newest first, times in your time zone.</CardDescription>
+          <CardDescription>{t('securityLog.entriesHint')}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <form
             className="grid gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
             onSubmit={(event) => event.preventDefault()}
-            aria-label="Filter entries"
+            aria-label={t('securityLog.filter')}
           >
             <Field>
-              <FieldLabel htmlFor={`${id}-type`}>Event</FieldLabel>
+              <FieldLabel htmlFor={`${id}-type`}>{t('securityLog.event')}</FieldLabel>
               <NativeSelect
                 id={`${id}-type`}
                 className="w-full"
                 value={eventType ?? ''}
                 onChange={(event) => setFilter('type', event.target.value)}
               >
-                <NativeSelectOption value="">All events</NativeSelectOption>
-                {Object.entries(SECURITY_EVENT_TYPES).map(([value, label]) => (
+                <NativeSelectOption value="">{t('securityLog.allEvents')}</NativeSelectOption>
+                {SECURITY_EVENT_TYPES.map((value) => (
                   <NativeSelectOption key={value} value={value}>
-                    {label}
+                    {t(`securityLog.events.${value}`)}
                   </NativeSelectOption>
                 ))}
               </NativeSelect>
             </Field>
             <Field data-invalid={rangeError ? true : undefined}>
-              <FieldLabel htmlFor={`${id}-from`}>From</FieldLabel>
+              <FieldLabel htmlFor={`${id}-from`}>{t('securityLog.from')}</FieldLabel>
               <Input
                 id={`${id}-from`}
                 type="date"
@@ -279,7 +284,7 @@ export function SecurityLogPage() {
               />
             </Field>
             <Field data-invalid={rangeError ? true : undefined}>
-              <FieldLabel htmlFor={`${id}-to`}>To</FieldLabel>
+              <FieldLabel htmlFor={`${id}-to`}>{t('securityLog.to')}</FieldLabel>
               <Input
                 id={`${id}-to`}
                 type="date"
@@ -297,7 +302,7 @@ export function SecurityLogPage() {
               onClick={() => setSearchParams({}, { replace: true })}
             >
               <RotateCcwIcon data-icon="inline-start" />
-              Reset
+              {t('securityLog.reset')}
             </Button>
             {rangeError && (
               <FieldError id={`${id}-range`} className="sm:col-span-4">
@@ -309,11 +314,11 @@ export function SecurityLogPage() {
           {syncWarning && loadState.status === 'ready' && (
             <Alert>
               <TriangleAlertIcon className="text-amber-600 dark:text-amber-400" />
-              <AlertTitle>Newest Sign-Ins May Be Missing</AlertTitle>
+              <AlertTitle>{t('securityLog.syncTitle')}</AlertTitle>
               <AlertDescription>{syncWarning}</AlertDescription>
               <AlertAction>
                 <Button variant="outline" size="sm" onClick={() => setReloadKey((key) => key + 1)}>
-                  Try Again
+                  {t('common.tryAgain')}
                 </Button>
               </AlertAction>
             </Alert>
@@ -323,11 +328,11 @@ export function SecurityLogPage() {
 
           {loadState.status === 'error' && (
             <Alert variant="destructive">
-              <AlertTitle>Could Not Load the Security Log</AlertTitle>
+              <AlertTitle>{t('securityLog.loadFailed')}</AlertTitle>
               <AlertDescription>{loadState.message}</AlertDescription>
               <AlertAction>
                 <Button variant="outline" size="sm" onClick={() => setReloadKey((key) => key + 1)}>
-                  Try Again
+                  {t('common.tryAgain')}
                 </Button>
               </AlertAction>
             </Alert>
@@ -339,11 +344,11 @@ export function SecurityLogPage() {
                 <EmptyMedia variant="icon">
                   <ScrollTextIcon />
                 </EmptyMedia>
-                <EmptyTitle>{hasFilters ? 'No Matching Entries' : 'No Entries Yet'}</EmptyTitle>
+                <EmptyTitle>{hasFilters ? t('securityLog.noMatchTitle') : t('securityLog.emptyTitle')}</EmptyTitle>
                 <EmptyDescription>
                   {hasFilters
-                    ? 'Try another event or a longer time span.'
-                    : 'Sign-ins and changes appear here a moment after they happen.'}
+                    ? t('securityLog.noMatch')
+                    : t('securityLog.empty')}
                 </EmptyDescription>
               </EmptyHeader>
             </Empty>
@@ -354,10 +359,10 @@ export function SecurityLogPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="max-sm:hidden">Time</TableHead>
-                    <TableHead className="max-sm:hidden">Event</TableHead>
-                    <TableHead>Details</TableHead>
-                    <TableHead className="max-md:hidden">IP Address</TableHead>
+                    <TableHead className="max-sm:hidden">{t('securityLog.time')}</TableHead>
+                    <TableHead className="max-sm:hidden">{t('securityLog.event')}</TableHead>
+                    <TableHead>{t('securityLog.details')}</TableHead>
+                    <TableHead className="max-md:hidden">{t('securityLog.ipAddress')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -372,7 +377,7 @@ export function SecurityLogPage() {
                   {nextCursor && (
                     <Button variant="outline" onClick={() => void loadMore()} disabled={loadingMore}>
                       {loadingMore && <Spinner data-icon="inline-start" />}
-                      {loadingMore ? 'Loading…' : 'Show Older Entries'}
+                      {loadingMore ? t('common.loading') : t('securityLog.showOlder')}
                     </Button>
                   )}
                 </div>
@@ -390,14 +395,19 @@ export function SecurityLogPage() {
 }
 
 function LogRow({ event }: { event: SecurityEvent }) {
-  const label = SECURITY_EVENT_TYPES[event.event_type as SecurityEventType] ?? event.event_type
+  const { t } = useTranslation()
+  const format = useFormat()
+  const label = isEventType(event.event_type) ? t(`securityLog.events.${event.event_type}`) : event.event_type
   const concerns = event.subject_email && event.subject_email !== event.actor_email ? event.subject_email : null
   // Who did it, and whom it concerns. Changes by a Keycloak administrator have no actor
   // in our realm; the summary already says so.
-  const people = [event.actor_email && `By ${event.actor_email}`, concerns && `Concerns ${concerns}`]
+  const people = [
+    event.actor_email && t('securityLog.by', { email: event.actor_email }),
+    concerns && t('securityLog.concerns', { email: concerns }),
+  ]
     .filter(Boolean)
     .join(' · ')
-  const time = <time dateTime={event.occurred_at}>{timeFormat.format(new Date(event.occurred_at))}</time>
+  const time = <time dateTime={event.occurred_at}>{format.dateTimeLong(event.occurred_at)}</time>
   const badge = <Badge variant={WARNING_TYPES.has(event.event_type) ? 'destructive' : 'secondary'}>{label}</Badge>
   return (
     <TableRow>
@@ -423,8 +433,9 @@ function LogRow({ event }: { event: SecurityEvent }) {
 }
 
 function LogSkeleton() {
+  const { t } = useTranslation()
   return (
-    <div className="flex flex-col gap-3" role="status" aria-label="Loading the security log…">
+    <div className="flex flex-col gap-3" role="status" aria-label={t('securityLog.loading')}>
       {[0, 1, 2, 3].map((row) => (
         <div key={row} className="flex items-center gap-4">
           <Skeleton className="h-4 w-36" />

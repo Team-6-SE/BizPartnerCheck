@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   VIDEO_GUIDES,
+  guideDescription,
+  guideTitle,
   markVideoGuidesSeen,
   openVideoGuides,
   posterSource,
@@ -14,6 +16,7 @@ import {
   videoGuidesSeen,
   videoSource,
 } from '@/lib/video-guides'
+import { useTranslation } from 'react-i18next'
 
 function useUserId(): string {
   const auth = useAuth()
@@ -29,6 +32,7 @@ function useUserId(): string {
  */
 export function VideoGuidesDialog() {
   const userId = useUserId()
+  const { t } = useTranslation()
   const isOpen = useVideoGuidesOpen()
   const dialog = useRef<HTMLDialogElement>(null)
   const [index, setIndex] = useState(0)
@@ -87,11 +91,11 @@ export function VideoGuidesDialog() {
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 id="video-guides-title" className="font-heading text-xl font-semibold tracking-tight sm:text-2xl">
-              Welcome to BizPartnerCheck
+              {t('guides.welcome')}
             </h2>
-            <p className="mt-1 text-muted-foreground">Four short videos show what you can do here.</p>
+            <p className="mt-1 text-muted-foreground">{t('guides.intro')}</p>
           </div>
-          <Button variant="ghost" size="icon" onClick={close} aria-label="Close the video guides">
+          <Button variant="ghost" size="icon" onClick={close} aria-label={t('guides.close')}>
             <XIcon />
           </Button>
         </div>
@@ -122,17 +126,17 @@ export function VideoGuidesDialog() {
 
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div aria-live="polite">
-            <p className="font-heading text-lg font-semibold">{guide.title}</p>
-            <p className="text-muted-foreground">{guide.description}</p>
+            <p className="font-heading text-lg font-semibold">{guideTitle(guide)}</p>
+            <p className="text-muted-foreground">{guideDescription(guide)}</p>
           </div>
           <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2" role="group" aria-label="Videos">
+            <div className="flex items-center gap-2" role="group" aria-label={t('guides.videos')}>
               {VIDEO_GUIDES.map((item, itemIndex) => (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => go(itemIndex)}
-                  aria-label={`Video ${itemIndex + 1}: ${item.title}`}
+                  aria-label={t('guides.videoLabel', { number: itemIndex + 1, title: guideTitle(item) })}
                   aria-current={itemIndex === index || undefined}
                   className="h-2 rounded-full bg-muted-foreground/25 transition-[width,background-color] duration-200 ease-out hover:bg-muted-foreground/45 aria-[current]:bg-primary"
                   style={{ width: itemIndex === index ? 24 : 8 }}
@@ -140,10 +144,10 @@ export function VideoGuidesDialog() {
               ))}
             </div>
             {last ? (
-              <Button onClick={close}>Start</Button>
+              <Button onClick={close}>{t('guides.start')}</Button>
             ) : (
               <Button variant="outline" onClick={() => go(index + 1)}>
-                Continue
+                {t('guides.continue')}
                 <ChevronRightIcon data-icon="inline-end" />
               </Button>
             )}
@@ -164,13 +168,14 @@ function SideArrow({
   disabled: boolean
   onClick: () => void
 }) {
+  const { t } = useTranslation()
   const Icon = side === 'next' ? ChevronRightIcon : ChevronLeftIcon
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
-      aria-label={side === 'next' ? 'Next video' : 'Previous video'}
+      aria-label={side === 'next' ? t('guides.next') : t('guides.previous')}
       className={`absolute top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-full border border-white/70 bg-white/80 text-foreground shadow-lg backdrop-blur-md transition-[opacity,transform] duration-150 ease-out hover:bg-white focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none active:scale-95 disabled:pointer-events-none disabled:opacity-0 dark:border-white/10 dark:bg-card/80 ${
         side === 'next' ? 'right-2 sm:-right-[18px]' : 'left-2 sm:-left-[18px]'
       }`}
@@ -182,18 +187,19 @@ function SideArrow({
 
 /** In Settings: watch the guides again. */
 export function VideoGuidesSettings() {
+  const { t } = useTranslation()
   return (
     <Card>
       <CardHeader>
         <CardTitle>
-          <h2>Video Guides</h2>
+          <h2>{t('guides.title')}</h2>
         </CardTitle>
-        <CardDescription>Four short videos: add a partner, check it, read its page, and these settings.</CardDescription>
+        <CardDescription>{t('guides.settingsHint')}</CardDescription>
       </CardHeader>
       <CardContent>
         <Button variant="outline" onClick={openVideoGuides}>
           <PlayIcon data-icon="inline-start" />
-          Watch Video Guides
+          {t('guides.watch')}
         </Button>
       </CardContent>
     </Card>

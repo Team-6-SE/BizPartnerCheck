@@ -6,6 +6,7 @@ import { announceSignOut, isLeaving, onSignOutInOtherTab, signIn, signedOutPath 
 import { useIdleSignOut } from '@/auth/use-idle-sign-out'
 import { FullPageMessage } from '@/components/full-page-message'
 import { Button } from '@/components/ui/button'
+import { useTranslation } from 'react-i18next'
 
 /**
  * Shows the app only to signed-in users; everyone else goes to Keycloak's sign-in page.
@@ -16,6 +17,7 @@ export function RequireAuth({ children, publicHome }: { children: ReactNode; pub
   const location = useLocation()
   const redirecting = useRef(false)
   const [signInFailed, setSignInFailed] = useState(false)
+  const { t } = useTranslation()
   const signedIn = auth.isAuthenticated
   const showPublicHome = !signedIn && publicHome !== undefined && location.pathname === '/'
 
@@ -60,14 +62,14 @@ export function RequireAuth({ children, publicHome }: { children: ReactNode; pub
   if (signInFailed) {
     return (
       <FullPageMessage
-        title="Sign-In Not Available"
-        description="The sign-in service cannot be reached right now. Please try again in a moment."
+        title={t('signIn.notAvailableTitle')}
+        description={t('signIn.unreachable')}
       >
         <Button className="w-full" onClick={() => startSignIn(location.pathname + location.search + location.hash)}>
-          Try Again
+          {t('common.tryAgain')}
         </Button>
       </FullPageMessage>
     )
   }
-  return <FullPageMessage title="Signing In" description="Taking you to the sign-in page…" busy />
+  return <FullPageMessage title={t('signIn.signingInTitle')} description={t('signIn.signingIn')} busy />
 }

@@ -1,35 +1,28 @@
 import type { CheckRun, OverallLevel } from '@/api/check-runs'
 import type { CheckResult, Partner } from '@/api/partners'
+import i18n from '@/i18n'
 
 /** Words for the overall traffic light (S5.2). Never colour alone: every level has a name and an icon. */
 
-export const LEVEL_TITLES: Record<OverallLevel, string> = {
-  GREEN: 'Green: no problems found',
-  YELLOW: 'Yellow: not confirmed',
-  RED: 'Red: problem found',
+export function levelTitle(level: OverallLevel): string {
+  return i18n.t(`overall.levelTitle.${level}`)
 }
 
 /** Short word for badges, e.g. in the partner list. */
-export const LEVEL_SHORT: Record<OverallLevel, string> = {
-  GREEN: 'Green',
-  YELLOW: 'Yellow',
-  RED: 'Red',
+export function levelShort(level: OverallLevel): string {
+  return i18n.t(`overall.levelShort.${level}`)
 }
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
 
-function plural(value: number, unit: string): string {
-  return `${value} ${unit}${value === 1 ? '' : 's'}`
-}
-
 /** "45 minutes", "3 hours", "2 days": how long `from` was before `to`. */
 export function duration(from: string, to: string): string {
   const ms = Math.max(0, new Date(to).getTime() - new Date(from).getTime())
-  if (ms < HOUR) return plural(Math.max(1, Math.round(ms / MINUTE)), 'minute')
-  if (ms < DAY) return plural(Math.round(ms / HOUR), 'hour')
-  return plural(Math.round(ms / DAY), 'day')
+  if (ms < HOUR) return i18n.t('overall.minutes', { count: Math.max(1, Math.round(ms / MINUTE)) })
+  if (ms < DAY) return i18n.t('overall.hours', { count: Math.round(ms / HOUR) })
+  return i18n.t('overall.days', { count: Math.round(ms / DAY) })
 }
 
 /**
@@ -37,10 +30,10 @@ export function duration(from: string, to: string): string {
  * Imported lists (BMF) have a list date; live sources answer with current data.
  */
 export function dataAge(check: CheckResult): string {
-  if (check.status === 'NOT_APPLICABLE') return 'Not asked, the source does not apply'
-  if (check.status === 'ERROR') return 'No data received'
-  if (!check.data_as_of) return 'Live answer from the source'
-  return `List was ${duration(check.data_as_of, check.checked_at)} old`
+  if (check.status === 'NOT_APPLICABLE') return i18n.t('overall.age.notAsked')
+  if (check.status === 'ERROR') return i18n.t('overall.age.noData')
+  if (!check.data_as_of) return i18n.t('overall.age.live')
+  return i18n.t('overall.age.listAge', { duration: duration(check.data_as_of, check.checked_at) })
 }
 
 /**
@@ -57,12 +50,8 @@ export function resultKind(status: CheckResult['status'] | null): ResultKind {
   return 'fine'
 }
 
-export const KIND_TEXT: Record<ResultKind, string> = {
-  problem: 'Problem found',
-  missing: 'Information missing',
-  review: 'Please review',
-  'not-applicable': 'Does not apply',
-  fine: 'No problem',
+export function kindText(kind: ResultKind): string {
+  return i18n.t(`overall.kind.${kind}`)
 }
 
 /**
@@ -80,9 +69,10 @@ export function latestOverallOf(
 }
 
 /**
- * The information-only notice (T5.2.4). The backend sends the same text with every finished
- * result (app/checks/overall.py, DISCLAIMER); this copy is shown while a run is still running.
+ * The information-only notice (T5.2.4, T9.4.3). The backend sends the same text with every
+ * finished result (app/checks/overall.py, DISCLAIMER) in the language of the request; this copy is
+ * shown while a run is still running.
  */
-export const DISCLAIMER =
-  'This result is information only. It shows what the official sources said at the time of the check. ' +
-  'The decision whether to work with this partner stays with you.'
+export function disclaimer(): string {
+  return i18n.t('overall.disclaimer')
+}

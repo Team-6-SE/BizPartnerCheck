@@ -15,17 +15,14 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { sourceName } from '@/lib/check-results'
 import { isForeign, vatCountry } from '@/lib/countries'
-
-// Shown before the first run, for a partner from another EU country (S5.4).
-const ONLY_AUSTRIAN = 'Only for Austrian companies, does not apply to this partner.'
-
-const dateFormat = new Intl.DateTimeFormat(undefined, {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-})
+import { useTranslation } from 'react-i18next'
+import { useFormat } from '@/i18n/format'
+import i18n from '@/i18n'
 
 export function PartnerDetailPage() {
   const navigate = useNavigate()
+  const { t } = useTranslation()
+  const format = useFormat()
   const { partnerId } = useParams<{ partnerId: string }>()
 
   const [partner, setPartner] = useState<Partner | null>(null)
@@ -44,7 +41,7 @@ export function PartnerDetailPage() {
 
   useEffect(() => {
     if (!partnerId) {
-      setError('No partner ID was provided.')
+      setError(i18n.t('partner.noId'))
       setLoading(false)
       return
     }
@@ -66,7 +63,7 @@ export function PartnerDetailPage() {
       } catch (err) {
         if (cancelled) return
 
-        setError(err instanceof ApiError ? err.message : 'Could not load partner details. Please try again.')
+        setError(err instanceof ApiError ? err.message : i18n.t('partner.loadFailed'))
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -95,7 +92,7 @@ export function PartnerDetailPage() {
         onProgress: (progress) => setWaiting(progress.status === 'running' ? waitingSources(progress) : []),
       })
       if (run.status === 'running') {
-        setCheckError('The check is taking longer than expected. Reload the page in a moment to see the results.')
+        setCheckError(t('checks.takingLonger'))
       } else {
         setFinishedRun(run)
         if (run.previous_run_id) setChanges(run.changes)
@@ -107,8 +104,8 @@ export function PartnerDetailPage() {
       // Once the run has started it keeps going even if one status request fails.
       setCheckError(
         started
-          ? 'Lost contact with the check. It keeps running; reload the page in a moment to see the results.'
-          : `The check could not start: ${err instanceof ApiError ? err.message : 'Something went wrong. Please try again.'}`,
+          ? t('checks.lostContact')
+          : t('checks.couldNotStart', { reason: err instanceof ApiError ? err.message : t('common.somethingWrong') }),
       )
     } finally {
       setWaiting([])
@@ -118,7 +115,7 @@ export function PartnerDetailPage() {
 
   if (loading) {
     return (
-      <div className="flex flex-col gap-6" role="status" aria-label="Loading the partner…">
+      <div className="flex flex-col gap-6" role="status" aria-label={t('partner.loading')}>
         <Skeleton className="h-10 w-64" />
         <Skeleton className="h-40 w-full" />
         <Skeleton className="h-64 w-full" />
@@ -129,16 +126,16 @@ export function PartnerDetailPage() {
   if (error || !partner) {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader title="Partner details" description="Partner information and verification history." />
+        <PageHeader title={t('partner.title')} description={t('partner.description')} />
 
         <Card>
           <CardContent className="pt-6">
             <p role="alert" className="text-sm text-destructive">
-              {error || 'Partner not found.'}
+              {error || t('partner.notFound')}
             </p>
 
             <Button variant="outline" className="mt-4" onClick={() => navigate('/partners', { viewTransition: true })}>
-              Back to partners
+              {t('partner.backToList')}
             </Button>
           </CardContent>
         </Card>
@@ -150,48 +147,49 @@ export function PartnerDetailPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title={partner.company_name || partner.vat_number || `FN ${partner.company_register_number ?? ''}`}
-        description="Partner information and stored verification history."
+        description={t('partner.storedDescription')}
       />
 
       <div>
         <Button variant="outline" size="sm" onClick={() => navigate('/partners', { viewTransition: true })}>
-          Back to partners
+          {t('partner.backToList')}
         </Button>
       </div>
 
       <Card>
         <CardHeader>
           <CardTitle>
-            <h2>Company information</h2>
+            <h2>{t('partner.companyInformation')}</h2>
           </CardTitle>
-          <CardDescription>Partner identifiers and directory status.</CardDescription>
+          <CardDescription>{t('partner.companyInformationHint')}</CardDescription>
         </CardHeader>
 
         <CardContent>
           <dl className="grid gap-4 sm:grid-cols-2">
-            <Detail label="Company name">{partner.company_name || 'Not provided'}</Detail>
-            <Detail label="VAT number" mono>
-              {partner.vat_number || 'Not provided'}
+            <Detail label={t('partner.companyName')}>{partner.company_name || t('common.notProvided')}</Detail>
+            <Detail label={t('partner.vatNumber')} mono>
+              {partner.vat_number || t('common.notProvided')}
             </Detail>
-            <Detail label="Country">
-              {vatCountry(partner.vat_number) ?? (partner.company_register_number ? 'Austria (AT)' : 'Not known')}
+            <Detail label={t('partner.country')}>
+              {vatCountry(partner.vat_number) ??
+                (partner.company_register_number ? vatCountry('AT') : t('partner.countryUnknown'))}
               {isForeign(partner.vat_number) && (
                 <span className="block text-xs font-normal text-muted-foreground">
-                  Only VIES and the BMF list apply. The Austrian registers (HFU, Firmenbuch, GISA) do not.
+                  {t('partner.foreignHint')}
                 </span>
               )}
             </Detail>
-            <Detail label="Company register number" mono>
-              {partner.company_register_number ? `FN ${partner.company_register_number}` : 'Not provided'}
+            <Detail label={t('partner.registerNumber')} mono>
+              {partner.company_register_number ? `FN ${partner.company_register_number}` : t('common.notProvided')}
             </Detail>
-            <Detail label="Status">
+            <Detail label={t('partner.status')}>
               <Badge variant={partner.is_archived ? 'secondary' : 'outline'}>
-                {partner.is_archived ? 'Archived' : 'Active'}
+                {partner.is_archived ? t('partner.archived') : t('partner.active')}
               </Badge>
             </Detail>
-            <Detail label="Added">{dateFormat.format(new Date(partner.created_at))}</Detail>
-            <Detail label="Last updated">
-              {partner.updated_at ? dateFormat.format(new Date(partner.updated_at)) : 'Not available'}
+            <Detail label={t('partner.added')}>{format.dateTime(partner.created_at)}</Detail>
+            <Detail label={t('partner.lastUpdated')}>
+              {partner.updated_at ? format.dateTime(partner.updated_at) : t('common.notAvailable')}
             </Detail>
           </dl>
         </CardContent>
@@ -200,22 +198,22 @@ export function PartnerDetailPage() {
       <Card>
         <CardHeader>
           <CardTitle>
-            <h2>Latest results</h2>
+            <h2>{t('partner.latestResults')}</h2>
           </CardTitle>
-          <CardDescription>The most recent result of every source.</CardDescription>
+          <CardDescription>{t('partner.latestResultsHint')}</CardDescription>
           {!partner.is_archived && (
             <CardAction>
               <Button variant="outline" size="sm" disabled={checking} onClick={() => handleCheck(partner)}>
                 {checking ? <Spinner data-icon="inline-start" /> : <SearchCheckIcon data-icon="inline-start" />}
                 {checking
-                  ? 'Checking…'
+                  ? t('checks.checking')
                   : partner.latest_vies_check ||
                       partner.latest_bmf_check ||
                       partner.latest_hfu_check ||
                       partner.latest_firmenbuch_check ||
                       partner.latest_gisa_check
-                    ? 'Check again'
-                    : 'Check'}
+                    ? t('checks.checkAgain')
+                    : t('checks.check')}
               </Button>
             </CardAction>
           )}
@@ -232,7 +230,7 @@ export function PartnerDetailPage() {
                 nativeButton={false}
                 render={<Link to={`/checks/${finishedRun.id}`} viewTransition />}
               >
-                Open the full result
+                {t('partner.openFullResult')}
               </Button>
             </div>
           </CardContent>
@@ -246,7 +244,7 @@ export function PartnerDetailPage() {
 
         <CardContent className="grid gap-6 sm:grid-cols-2">
           <section aria-label="VIES" className="flex flex-col gap-2">
-            <h3 className="text-sm font-medium">VIES (EU VAT number)</h3>
+            <h3 className="text-sm font-medium">{t('partner.sections.vies')}</h3>
             {waiting.includes('VIES') ? (
               <Checking />
             ) : partner.latest_vies_check ? (
@@ -256,12 +254,12 @@ export function PartnerDetailPage() {
               </>
             ) : (
               <p className="text-sm text-muted-foreground">
-                {partner.vat_number ? 'Not checked yet.' : 'No VAT number, VIES does not apply.'}
+                {partner.vat_number ? t('partner.notCheckedYet') : t('partner.noVatVies')}
               </p>
             )}
           </section>
-          <section aria-label="BMF list" className="flex flex-col gap-2">
-            <h3 className="text-sm font-medium">BMF list of fake companies</h3>
+          <section aria-label={t('results.sources.bmf')} className="flex flex-col gap-2">
+            <h3 className="text-sm font-medium">{t('partner.sections.bmf')}</h3>
             {waiting.includes('BMF') ? (
               <Checking />
             ) : partner.latest_bmf_check ? (
@@ -270,11 +268,11 @@ export function PartnerDetailPage() {
                 <ChangedSince changes={changes ?? []} source="BMF" />
               </>
             ) : (
-              <p className="text-sm text-muted-foreground">Not checked yet.</p>
+              <p className="text-sm text-muted-foreground">{t('partner.notCheckedYet')}</p>
             )}
           </section>
-          <section aria-label="HFU list" className="flex flex-col gap-2">
-            <h3 className="text-sm font-medium">ÖGK HFU list (contractor liability)</h3>
+          <section aria-label={t('results.sources.hfu')} className="flex flex-col gap-2">
+            <h3 className="text-sm font-medium">{t('partner.sections.hfu')}</h3>
             {waiting.includes('HFU') ? (
               <Checking />
             ) : partner.latest_hfu_check ? (
@@ -285,15 +283,15 @@ export function PartnerDetailPage() {
             ) : (
               <p className="text-sm text-muted-foreground">
                 {isForeign(partner.vat_number)
-                  ? ONLY_AUSTRIAN
+                  ? t('partner.onlyAustrian')
                   : partner.vat_number
-                    ? 'Not checked yet.'
-                    : 'No VAT number, HFU does not apply.'}
+                    ? t('partner.notCheckedYet')
+                    : t('partner.noVatHfu')}
               </p>
             )}
           </section>
           <section aria-label="Firmenbuch" className="flex flex-col gap-2">
-            <h3 className="text-sm font-medium">Firmenbuch (company register)</h3>
+            <h3 className="text-sm font-medium">{t('partner.sections.firmenbuch')}</h3>
             {waiting.includes('FIRMENBUCH') ? (
               <Checking />
             ) : partner.latest_firmenbuch_check ? (
@@ -304,15 +302,15 @@ export function PartnerDetailPage() {
             ) : (
               <p className="text-sm text-muted-foreground">
                 {isForeign(partner.vat_number)
-                  ? ONLY_AUSTRIAN
+                  ? t('partner.onlyAustrian')
                   : partner.company_register_number
-                    ? 'Not checked yet.'
-                    : 'No company register number, the Firmenbuch does not apply.'}
+                    ? t('partner.notCheckedYet')
+                    : t('partner.noFnFirmenbuch')}
               </p>
             )}
           </section>
           <section aria-label="GISA" className="flex flex-col gap-2 sm:col-span-2">
-            <h3 className="text-sm font-medium">GISA (business licences)</h3>
+            <h3 className="text-sm font-medium">{t('partner.sections.gisa')}</h3>
             {waiting.includes('GISA') ? (
               <Checking />
             ) : partner.latest_gisa_check ? (
@@ -323,10 +321,10 @@ export function PartnerDetailPage() {
             ) : (
               <p className="text-sm text-muted-foreground">
                 {isForeign(partner.vat_number)
-                  ? ONLY_AUSTRIAN
+                  ? t('partner.onlyAustrian')
                   : partner.company_register_number
-                    ? 'Not checked yet.'
-                    : 'No company register number, GISA does not apply.'}
+                    ? t('partner.notCheckedYet')
+                    : t('partner.noFnGisa')}
               </p>
             )}
           </section>
@@ -336,10 +334,10 @@ export function PartnerDetailPage() {
       <Card>
         <CardHeader>
           <CardTitle>
-            <h2>Check history</h2>
+            <h2>{t('partner.history')}</h2>
           </CardTitle>
           <CardDescription>
-            All stored checks for this partner, newest first. Previous results are preserved.
+            {t('partner.historyHint')}
           </CardDescription>
           <CardAction>
             <Button
@@ -349,14 +347,14 @@ export function PartnerDetailPage() {
               render={<Link to={`/checks?partner_id=${partner.id}`} viewTransition />}
             >
               <HistoryIcon data-icon="inline-start" />
-              All check runs
+              {t('partner.allRuns')}
             </Button>
           </CardAction>
         </CardHeader>
 
         <CardContent>
           {checks.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No checks have been run yet.</p>
+            <p className="text-sm text-muted-foreground">{t('partner.noChecks')}</p>
           ) : (
             <ol className="flex flex-col divide-y">
               {checks.map((check) => (
@@ -374,10 +372,11 @@ export function PartnerDetailPage() {
 }
 
 function Checking() {
+  const { t } = useTranslation()
   return (
     <span className="flex items-center gap-2 text-sm text-muted-foreground">
       <Spinner />
-      Checking…
+      {t('checks.checking')}
     </span>
   )
 }
