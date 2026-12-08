@@ -404,3 +404,32 @@ html.login-pf,
   border-width: 4px;
   border-color: var(--bpc-foreground) transparent transparent transparent;
 }
+
+/* S9.4: imprint, privacy notice and terms under the card (js/legal-links.js), like the app. */
+.bpc-legal {
+  margin-top: 1.5rem;
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.bpc-legal ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bpc-legal a {
+  color: var(--bpc-muted-foreground);
+  text-decoration: none;
+  text-underline-offset: 4px;
+}
+
+.bpc-legal a:hover,
+.bpc-legal a:focus-visible {
+  color: var(--bpc-foreground);
+  text-decoration: underline;
+}

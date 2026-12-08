@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router'
 
 import { findNavItem } from '@/app/navigation'
 import { AppSidebar } from '@/components/app-sidebar'
+import { LegalLinks } from '@/components/legal-links'
 import { VideoGuidesDialog } from '@/components/video-guides'
 import {
   Breadcrumb,
@@ -85,6 +86,10 @@ export function AppLayout() {
             <Outlet />
           </Suspense>
         </div>
+        {/* S9.4: imprint, privacy notice and terms on every page. */}
+        <footer className="mt-auto border-t px-4 py-5 sm:px-8">
+          <LegalLinks />
+        </footer>
       </SidebarInset>
       {/* Opens by itself on a user's first visit; Settings opens it again. */}
       <VideoGuidesDialog />

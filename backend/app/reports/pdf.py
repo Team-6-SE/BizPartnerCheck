@@ -13,6 +13,7 @@ from typing import Any, Literal
 from fpdf import FPDF
 
 from app.checks.overall import DISCLAIMER
+from app.i18n import translate
 
 Language = Literal["de", "en"]
 
@@ -125,11 +126,9 @@ LICENCE_STATE = {
     "de": {"held": "vorhanden", "missing": "FEHLT", "unknown": "unbekannt"},
 }
 
-DISCLAIMER_DE = (
-    "Dieses Ergebnis dient nur der Information. Es zeigt, was die offiziellen Quellen zum "
-    "Zeitpunkt der Prüfung gemeldet haben. Die Entscheidung, ob Sie mit diesem Partner "
-    "zusammenarbeiten, liegt bei Ihnen."
-)
+# T9.4.3: one disclaimer everywhere. The German text is the shared translation (app/i18n/de.py),
+# the same as in the API's German answers and in the web app.
+DISCLAIMER_DE = translate(DISCLAIMER, "de")
 
 
 def status_word(status: str, language: Language) -> str:

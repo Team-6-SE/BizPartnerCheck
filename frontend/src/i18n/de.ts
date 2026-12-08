@@ -6,6 +6,7 @@ import * as results from './de/results'
 import * as settings from './de/settings'
 import * as admin from './de/admin'
 import * as landing from './de/landing'
+import * as legal from './de/legal'
 import type { Messages } from './types'
 
 export const de: Messages = {
@@ -16,4 +17,5 @@ export const de: Messages = {
   ...settings,
   ...admin,
   ...landing,
+  ...legal,
 }

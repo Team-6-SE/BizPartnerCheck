@@ -23,6 +23,7 @@ const OrganizationsPage = lazy(() => import('@/pages/OrganizationsPage').then((m
 const SecurityLogPage = lazy(() => import('@/pages/SecurityLogPage').then((m) => ({ default: m.SecurityLogPage })))
 const PartnersPage = lazy(() => import('@/pages/PartnersPage').then((m) => ({ default: m.PartnersPage })))
 const PartnerDetailPage = lazy(() => import('@/pages/PartnerDetailPage').then((m) => ({ default: m.PartnerDetailPage })))
+const LegalPage = lazy(() => import('@/pages/LegalPage').then((m) => ({ default: m.LegalPage })))
 const LandingPage = lazy(() => import('@/pages/landing/LandingPage').then((m) => ({ default: m.LandingPage })))
 const SignInPage = lazy(() => import('@/pages/SignInPage').then((m) => ({ default: m.SignInPage })))
 const RegistrationPage = lazy(() =>
@@ -80,6 +81,10 @@ const routes = createRoutesFromElements(
   >
     <Route path="/sign-in" element={<SignInPage />} />
     <Route path="/register" element={<RegistrationPage />} />
+    {/* S9.4: public, so they can be read without an account. */}
+    <Route path="/imprint" element={<LegalPage page="imprint" />} />
+    <Route path="/privacy" element={<LegalPage page="privacy" />} />
+    <Route path="/terms" element={<LegalPage page="terms" />} />
     {/* Keycloak sends the user back here; the code is handled before the router starts. */}
     <Route path="/auth/callback" element={<Navigate to="/" replace />} />
     <Route
