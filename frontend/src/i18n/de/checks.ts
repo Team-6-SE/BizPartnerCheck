@@ -158,6 +158,7 @@ export const partners: Messages<typeof en.partners> = {
   },
   editButton: 'Bearbeiten',
   viewDetails: 'Details anzeigen',
+  viewDetailsOf: 'Details anzeigen: {{name}}',
   archive: 'Archivieren',
   restore: 'Wiederherstellen',
   notCheckedYet: 'Noch nicht geprüft',

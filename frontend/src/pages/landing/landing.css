@@ -833,7 +833,8 @@
 }
 
 .lp-statement[data-scroll='on'] .lp-word {
-  opacity: clamp(0.13, calc(var(--p) * 2 * (var(--n) + 1) - var(--i)), 1);
+  /* S9.3: words not yet "read" stay at 50%, so they still have 3:1 contrast (large text, WCAG 1.4.3). */
+  opacity: clamp(0.5, calc(var(--p) * 2 * (var(--n) + 1) - var(--i)), 1);
 }
 
 .lp-statement[data-scroll='on'] .lp-statement-lead {

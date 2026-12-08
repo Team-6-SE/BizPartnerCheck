@@ -64,7 +64,8 @@
     --muted-foreground: oklch(0.52 0.03 278);
     --accent: oklch(0.955 0.02 278);
     --accent-foreground: oklch(0.3 0.08 278);
-    --destructive: oklch(0.577 0.215 27.3);
+    /* S9.3: a little darker than shadcn's default, for 4.5:1 as text on white. */
+    --destructive: oklch(0.55 0.215 27.3);
     --border: oklch(0.915 0.014 278);
     --input: oklch(0.9 0.016 278);
     --ring: oklch(0.62 0.17 277);

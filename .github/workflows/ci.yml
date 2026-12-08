@@ -78,6 +78,37 @@ jobs:
       - name: Type check and production build
         run: npm run build
 
+  # S9.3: axe on every main page (WCAG 2.1 AA, fails on serious and critical issues) and the main
+  # flows with the keyboard only, in Chromium, Firefox and WebKit (Safari) and on phone sizes.
+  # Runs against the production build with a fake backend (frontend/a11y/mock-api.ts).
+  accessibility:
+    name: Accessibility and browsers (axe, keyboard, Chrome, Firefox, Safari, phones)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Browsers (Chromium, Firefox, WebKit)
+        run: npx playwright install --with-deps chromium firefox webkit
+      - name: Accessibility and browser tests
+        run: npm run test:a11y
+      - name: Report (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: accessibility-report
+          path: |
+            frontend/playwright-report-a11y
+            frontend/test-results
+          retention-days: 7
+
   audit:
     name: Dependency audit
     runs-on: ubuntu-latest

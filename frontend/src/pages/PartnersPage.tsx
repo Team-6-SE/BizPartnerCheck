@@ -738,6 +738,10 @@ export function PartnersPage() {
                               <Link
                                 to={`/partners/${partner.id}`}
                                 viewTransition
+                                // S9.3: "View details" alone is the same in every row (WCAG 2.4.4).
+                                aria-label={t('partners.viewDetailsOf', {
+                                  name: partner.company_name || partner.vat_number || partner.company_register_number,
+                                })}
                                 className="text-sm font-medium underline underline-offset-4 hover:text-primary"
                               >
                                 {t('partners.viewDetails')}

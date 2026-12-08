@@ -8,7 +8,7 @@ import { canStartChecks, useRoles } from '@/auth/roles'
 import { CheckNotes } from '@/components/check-notes'
 import { Disclaimer, NotCheckedSource, OverallBanner, SourceExplanation } from '@/components/overall-result'
 import { vatCountry } from '@/lib/countries'
-import { disclaimer } from '@/lib/overall-result'
+import { disclaimer, levelTitle } from '@/lib/overall-result'
 import { PageHeader } from '@/components/page-header'
 import { ReportDownload } from '@/components/report-download'
 import { RequiredLicences } from '@/components/required-licences'
@@ -158,6 +158,10 @@ export function CheckResultPage() {
               {run.status === 'incomplete' && <> {t('checkPage.incomplete')}</>}
             </p>
           )}
+          {/* S9.3: tells screen readers when the result arrives; the waiting message below is replaced, not updated. */}
+          <p className="sr-only" role="status" aria-live="polite">
+            {run.overall ? t('overall.announce', { level: levelTitle(run.overall.level) }) : ''}
+          </p>
           {run.overall ? (
             <OverallBanner overall={run.overall} />
           ) : (
