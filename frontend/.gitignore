@@ -26,5 +26,6 @@ dist-ssr
 # Playwright (end-to-end tests)
 test-results
 playwright-report
+playwright-report-a11y
 # Raw recordings of scripts/record-guides.mjs
 .guides-raw

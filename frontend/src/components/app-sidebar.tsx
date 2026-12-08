@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { CheckIcon, ChevronsUpDownIcon, KeyRoundIcon, LanguagesIcon, LogOutIcon } from 'lucide-react'
 import { useAuth } from 'react-oidc-context'
 import { Link, useLocation } from 'react-router'
@@ -28,6 +29,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
+  useSidebar,
 } from '@/components/ui/sidebar'
 import { useTranslation } from 'react-i18next'
 import { currentLanguage, LANGUAGES, setLanguage } from '@/i18n'
@@ -49,6 +51,13 @@ export function AppSidebar() {
   const activeUrl = findNavItem(pathname)?.item.url
   const roles = useRoles()
   const navigation = visibleNavigation(roles)
+
+  // S9.3: on a phone the menu is a sheet over the page; close it once a page is chosen,
+  // otherwise it keeps covering (and blocking) the page that was just opened.
+  const { setOpenMobile } = useSidebar()
+  useEffect(() => {
+    setOpenMobile(false)
+  }, [pathname, setOpenMobile])
 
   return (
     <Sidebar collapsible="icon">

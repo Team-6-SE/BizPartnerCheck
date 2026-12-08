@@ -157,6 +157,7 @@ export const partners = {
   },
   editButton: 'Edit',
   viewDetails: 'View details',
+  viewDetailsOf: 'View details of {{name}}',
   archive: 'Archive',
   restore: 'Restore',
   notCheckedYet: 'Not checked yet',
