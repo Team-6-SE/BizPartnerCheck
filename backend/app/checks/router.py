@@ -100,7 +100,7 @@ class ReasonRead(BaseModel):
     """What one source contributes to the overall result (S5.2)."""
 
     source: str
-    
+
     status: CheckStatus | None
     level: Level
 
@@ -109,13 +109,13 @@ class OverallRead(BaseModel):
     """Overall traffic light of a finished run (S5.2, app/checks/overall.py)."""
 
     level: Level
-    
+
     summary: str
-   
+
     reasons: list[ReasonRead]
- 
+
     not_checked: list[str] = []
-    
+
     disclaimer: str = DISCLAIMER
 
     @classmethod
@@ -154,18 +154,17 @@ class RunRead(BaseModel):
     started_at: datetime
     finished_at: datetime | None
 
-    
     started_by_name: str | None = None
     results: list[CheckRead]
-    
+
     overall: OverallRead | None = None
-    
+
     previous_run_id: uuid.UUID | None = None
-    
+
     changes: list[RunChange] = []
-    
+
     required_trades: list[str] = []
-    
+
     required_licences: list[RequiredLicence] = []
     person_warnings: list[dict[str, str]] = []
 
@@ -206,11 +205,10 @@ class RunRead(BaseModel):
             person_warnings=_person_warnings(results),
         )
 
+
 def _person_warnings(results: list[CheckResult]) -> list[dict[str, str]]:
     raw = {
-        r.source: r.raw_response
-        for r in results
-        if isinstance(r.raw_response, dict)
+        r.source: r.raw_response for r in results if isinstance(r.raw_response, dict)
     }
 
     persons = []
@@ -220,6 +218,8 @@ def _person_warnings(results: list[CheckResult]) -> list[dict[str, str]]:
 
     bmf_entries = raw.get("bmf", {}).get("entries", [])
     return match_persons(persons, bmf_entries)
+
+
 def _changes(
     results: list[CheckResult], previous: list[CheckResult]
 ) -> list[RunChange]:
