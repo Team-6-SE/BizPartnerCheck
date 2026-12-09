@@ -3,6 +3,7 @@
 Uses existing check_results and bmf_imports; no new database schema required.
 No external service is contacted by this read-only endpoint.
 """
+
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
@@ -73,8 +74,11 @@ def summarize_source(
     else:
         status = "healthy"
     return SourceHealth(
-        source=source, status=status, last_success=successful,
-        last_error=errored, last_checked=last_checked,
+        source=source,
+        status=status,
+        last_success=successful,
+        last_error=errored,
+        last_checked=last_checked,
         data_age_hours=round(max(0.0, age), 2) if age is not None else None,
         consecutive_failures=consecutive_failures,
         alert=status in {"stale", "degraded"},
@@ -85,12 +89,14 @@ def load_source_health(db: Session) -> MonitoringResponse:
     now = datetime.now(UTC)
     # Read a bounded number of recent observations for each source.
     observations = {
-        source: list(db.scalars(
-            select(CheckResult)
-            .where(CheckResult.source == source)
-            .order_by(CheckResult.checked_at.desc())
-            .limit(50)
-        ))
+        source: list(
+            db.scalars(
+                select(CheckResult)
+                .where(CheckResult.source == source)
+                .order_by(CheckResult.checked_at.desc())
+                .limit(50)
+            )
+        )
         for source in SOURCE_NAMES
     }
     imported = import_status(db)
@@ -99,9 +105,13 @@ def load_source_health(db: Session) -> MonitoringResponse:
     failure = attempt is not None and attempt.status == "FAILED"
     sources = [
         summarize_source(
-            source, observations[source], now,
+            source,
+            observations[source],
+            now,
             last_import_success=success if source == "BMF" else None,
-            last_import_error=attempt.finished_at if source == "BMF" and failure else None,
+            last_import_error=attempt.finished_at
+            if source == "BMF" and failure
+            else None,
             last_import_failed=failure if source == "BMF" else False,
         )
         for source in SOURCE_NAMES

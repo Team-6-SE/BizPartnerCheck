@@ -2,6 +2,7 @@
 
 Avoid request bodies, tokens, query strings, IP addresses, and response content.
 """
+
 import json
 import logging
 import re
@@ -27,11 +28,15 @@ async def request_logging(request: Request, call_next):
     finally:
         route = request.scope.get("route")
         route_path = getattr(route, "path", None) or "unmatched"
-        logger.info(json.dumps({
-            "event": "http_request",
-            "correlation_id": correlation_id,
-            "method": request.method,
-            "path": route_path,
-            "status": status_code,
-            "duration_ms": round((time.monotonic() - started) * 1000, 1),
-        }))
+        logger.info(
+            json.dumps(
+                {
+                    "event": "http_request",
+                    "correlation_id": correlation_id,
+                    "method": request.method,
+                    "path": route_path,
+                    "status": status_code,
+                    "duration_ms": round((time.monotonic() - started) * 1000, 1),
+                }
+            )
+        )

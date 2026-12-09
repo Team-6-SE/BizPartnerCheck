@@ -1,4 +1,5 @@
 """SCRUM-39: opt-in e-mail alerts for repeated failures or stale imported data."""
+
 import asyncio
 import contextlib
 import logging
@@ -51,10 +52,13 @@ def check_alerts(previous: frozenset[str]) -> frozenset[str]:
         logger.warning("Source monitoring alerts: %s", ", ".join(sorted(new_issues)))
         sent = send_alert_email(
             "BizPartnerCheck: data source alert",
-            "The following data sources need attention:\n" + "\n".join(sorted(new_issues)),
+            "The following data sources need attention:\n"
+            + "\n".join(sorted(new_issues)),
         )
         if not sent:
-            logger.warning("Monitoring email not configured (MONITORING_ALERT_EMAIL, SMTP_HOST, MONITORING_FROM_EMAIL)")
+            logger.warning(
+                "Monitoring email not configured (MONITORING_ALERT_EMAIL, SMTP_HOST, MONITORING_FROM_EMAIL)"
+            )
     return issues
 
 

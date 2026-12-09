@@ -70,7 +70,12 @@ async def lifespan(app_: FastAPI) -> AsyncIterator[None]:
     # Runs left "running" by a stopped process are closed as incomplete (T5.1.5).
     await run_in_threadpool(close_stale_runs_at_startup, SessionLocal)
     # Retention (S6.5): checks older than EVIDENCE_RETENTION_YEARS are deleted daily.
-    async with security_event_sync(app_), bmf_import_schedule(), retention_schedule(), source_alert_schedule():
+    async with (
+        security_event_sync(app_),
+        bmf_import_schedule(),
+        retention_schedule(),
+        source_alert_schedule(),
+    ):
         yield
 
 

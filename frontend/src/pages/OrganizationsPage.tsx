@@ -95,7 +95,7 @@ export function OrganizationsPage() {
       setBusy(null)
     }
   }
-
+   const sourceAlertText = isGerman ? 'Warnung: Datenquelle prüfen' : 'Warning: source requires attention'
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -122,8 +122,8 @@ export function OrganizationsPage() {
                   {isGerman ? 'Letzter Erfolg' : 'Last success'}: {source.last_success ? format.date(source.last_success) : '—'} ·
                   {isGerman ? ' Letzter Fehler' : ' Last error'}: {source.last_error ? format.date(source.last_error) : '—'}
                 </div>
-                {source.data_age_hours !== null && <div className="text-sm">{isGerman ? 'Datenalter' : 'Data age'}: {source.data_age_hours}h</div>}
-                {source.alert && <p role="alert" className="text-sm font-semibold">{isGerman ? 'Warnung: Datenquelle prüfen' : 'Warning: source requires attention'}</p>}
+                {source.data_age_hours !== null && <div className="text-sm">{isGerman ? 'Datenalter' : 'Data age'}: {source.data_age_hours}{'h'}</div>}
+                {source.alert && <p role="alert" className="text-sm font-semibold">{sourceAlertText}</p>}
               </div>
             ))}
           </CardContent>
