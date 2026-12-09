@@ -61,6 +61,7 @@ from app.errors import api_error
 from app.partners.router import CheckRead
 from app.tenancy import get_current_organization_id
 from app.platform.status import require_active_organization
+from app.checks.person_warning import match_persons
 
 logger = logging.getLogger(__name__)
 
@@ -71,7 +72,7 @@ OrganizationId = Annotated[uuid.UUID, Depends(get_current_organization_id)]
 Sessions = Annotated[SessionFactory, Depends(get_session_factory)]
 Dispatcher = Annotated[RunDispatcher, Depends(get_run_dispatcher)]
 
-# The sources of every run, in the order the screen shows them.
+
 RUN_SOURCES = (vies.SOURCE, bmf.SOURCE, hfu.SOURCE)
 
 
@@ -99,7 +100,7 @@ class ReasonRead(BaseModel):
     """What one source contributes to the overall result (S5.2)."""
 
     source: str
-    # null: the source gave no result at all.
+    
     status: CheckStatus | None
     level: Level
 
@@ -108,14 +109,13 @@ class OverallRead(BaseModel):
     """Overall traffic light of a finished run (S5.2, app/checks/overall.py)."""
 
     level: Level
-    # Why, in one to three sentences.
+    
     summary: str
-    # Every source of the run with the level its result gives.
+   
     reasons: list[ReasonRead]
-    # Sources that apply to the partner but are not set up on this server
-    # (e.g. no Firmenbuch API key), so the run could not ask them.
+ 
     not_checked: list[str] = []
-    # The result is information only; the decision stays with the customer.
+    
     disclaimer: str = DISCLAIMER
 
     @classmethod
@@ -147,25 +147,27 @@ class OverallRead(BaseModel):
 class RunRead(BaseModel):
     id: uuid.UUID
     partner_id: uuid.UUID
-    # running -> complete (every source answered) or incomplete (a source failed).
+
     status: str
-    # Every source of the run; a source without a result is still "waiting".
+
     sources: list[str]
     started_at: datetime
     finished_at: datetime | None
-    # Who started the run: the name at that time, else the e-mail (null for older runs).
+
+    
     started_by_name: str | None = None
     results: list[CheckRead]
-    # GREEN, YELLOW or RED with the reasons (S5.2); null while the run is running.
+    
     overall: OverallRead | None = None
-    # The partner's previous finished run, if there is one (S5.3, re-run).
+    
     previous_run_id: uuid.UUID | None = None
-    # Sources whose status changed since that run; empty while running.
+    
     changes: list[RunChange] = []
-    # Trades the job needs, chosen at the start (S4.7); empty if none were chosen.
+    
     required_trades: list[str] = []
-    # Held / missing / unknown for each of them, from the GISA result.
+    
     required_licences: list[RequiredLicence] = []
+    person_warnings: list[dict[str, str]] = []
 
     @classmethod
     def from_run(
@@ -201,9 +203,23 @@ class RunRead(BaseModel):
             changes=_changes(results, previous[1]) if previous else [],
             required_trades=list(run.required_trades or []),
             required_licences=compare_run(run, results),
+            person_warnings=_person_warnings(results),
         )
 
+def _person_warnings(results: list[CheckResult]) -> list[dict[str, str]]:
+    raw = {
+        r.source: r.raw_response
+        for r in results
+        if isinstance(r.raw_response, dict)
+    }
 
+    persons = []
+    for source in ("firmenbuch", "gisa"):
+        data = raw.get(source, {})
+        persons.extend(data.get("persons", []))
+
+    bmf_entries = raw.get("bmf", {}).get("entries", [])
+    return match_persons(persons, bmf_entries)
 def _changes(
     results: list[CheckResult], previous: list[CheckResult]
 ) -> list[RunChange]:
