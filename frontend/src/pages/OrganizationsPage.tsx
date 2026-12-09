@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useTranslation } from 'react-i18next'
 import i18n from '@/i18n'
 import { useFormat } from '@/i18n/format'
+import { getSourceHealth, type MonitoringResponse } from '@/api/monitoring'
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : i18n.t('common.somethingWrong')
@@ -18,6 +19,16 @@ export function OrganizationsPage() {
   const { t } = useTranslation()
   const format = useFormat()
   const [organizations, setOrganizations] = useState<PlatformOrganization[]>([])
+  const [monitoring, setMonitoring] = useState<MonitoringResponse | null>(null)
+  const [monitoringError, setMonitoringError] = useState('')
+  const isGerman = i18n.language.startsWith('de')
+  const refreshMonitoring = useCallback(async () => {
+    try {
+      setMonitoring(await getSourceHealth())
+      setMonitoringError('')
+    } catch (reason) { setMonitoringError(errorMessage(reason)) }
+  }, [])
+  useEffect(() => { if (allowed) void refreshMonitoring() }, [allowed, refreshMonitoring])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState('')
@@ -95,6 +106,28 @@ export function OrganizationsPage() {
       {!allowed ? <Card><CardContent className="py-6">{t('organizations.adminsOnly')}</CardContent></Card> : <>
         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
         {message && <Alert role="status"><AlertDescription>{message}</AlertDescription></Alert>}
+        <Card>
+          <CardHeader>
+            <CardTitle>{isGerman ? 'Datenquellen-Status' : 'Data source health'}</CardTitle>
+            <CardDescription>{isGerman ? 'Letzte Prüfungen und Datenalter' : 'Recent checks and data freshness'}</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3">
+            <Button variant="outline" className="w-fit" onClick={() => void refreshMonitoring()}>{isGerman ? 'Status aktualisieren' : 'Refresh status'}</Button>
+            {monitoringError && <Alert variant="destructive"><AlertDescription>{monitoringError}</AlertDescription></Alert>}
+            {!monitoring && !monitoringError && <p>{isGerman ? 'Laden...' : 'Loading...'}</p>}
+            {monitoring?.sources.map((source) => (
+              <div key={source.source} className="rounded-lg border p-3">
+                <div className="font-medium">{source.source} — {source.status.toUpperCase()}</div>
+                <div className="text-sm text-muted-foreground">
+                  {isGerman ? 'Letzter Erfolg' : 'Last success'}: {source.last_success ? format.date(source.last_success) : '—'} ·
+                  {isGerman ? ' Letzter Fehler' : ' Last error'}: {source.last_error ? format.date(source.last_error) : '—'}
+                </div>
+                {source.data_age_hours !== null && <div className="text-sm">{isGerman ? 'Datenalter' : 'Data age'}: {source.data_age_hours}h</div>}
+                {source.alert && <p role="alert" className="text-sm font-semibold">{isGerman ? 'Warnung: Datenquelle prüfen' : 'Warning: source requires attention'}</p>}
+              </div>
+            ))}
+          </CardContent>
+        </Card>
         <Card>
           <CardHeader>
             <CardTitle>{t('organizations.all')}</CardTitle>

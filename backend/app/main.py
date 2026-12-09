@@ -33,6 +33,9 @@ from app.i18n import (
     translate_answer,
 )
 from app.organization.data import retention_schedule
+from app.monitoring.router import router as monitoring_router
+from app.monitoring.request_log import request_logging
+from app.monitoring.alerts import source_alert_schedule
 from app.organization.router import router as organization_router
 from app.platform.router import router as platform_admin_router
 from app.partners.name_search import router as register_search_router
@@ -67,7 +70,7 @@ async def lifespan(app_: FastAPI) -> AsyncIterator[None]:
     # Runs left "running" by a stopped process are closed as incomplete (T5.1.5).
     await run_in_threadpool(close_stale_runs_at_startup, SessionLocal)
     # Retention (S6.5): checks older than EVIDENCE_RETENTION_YEARS are deleted daily.
-    async with security_event_sync(app_), bmf_import_schedule(), retention_schedule():
+    async with security_event_sync(app_), bmf_import_schedule(), retention_schedule(), source_alert_schedule():
         yield
 
 
@@ -87,6 +90,8 @@ app = FastAPI(
     description=API_DESCRIPTION,
     lifespan=lifespan,
 )
+
+app.middleware("http")(request_logging)
 
 REQUEST_PARTS = {"body", "path", "query", "header", "cookie"}
 API_PREFIX = "/api/v1"
@@ -216,6 +221,7 @@ api.include_router(reports_router, dependencies=[Depends(require_business_role)]
 api.include_router(users_router)
 api.include_router(api_tokens_router)
 api.include_router(platform_admin_router)
+api.include_router(monitoring_router)
 
 
 @api.get("/me", tags=["account"])
