@@ -232,13 +232,11 @@ class RunRead(BaseModel):
             changes=_changes(results, previous[1]) if previous else [],
             required_trades=list(run.required_trades or []),
             required_licences=compare_run(run, results),
-           person_warnings=_person_warnings(results, db) if db is not None else [],
+            person_warnings=_person_warnings(results, db) if db is not None else [],
         )
 
 
-def _person_warnings(
-    results: list[CheckResult], db: Session
-) -> list[dict[str, str]]:
+def _person_warnings(results: list[CheckResult], db: Session) -> list[dict[str, str]]:
     raw = {
         r.source.upper(): r.raw_response
         for r in results
@@ -279,6 +277,7 @@ def _person_warnings(
             for e in entries
         ],
     )
+
 
 def _changes(
     results: list[CheckResult], previous: list[CheckResult]
