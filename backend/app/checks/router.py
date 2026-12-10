@@ -62,6 +62,7 @@ from app.errors import api_error
 from app.partners.router import CheckRead
 from app.tenancy import get_current_organization_id
 from app.platform.status import require_active_organization
+from app.checks.person_warning import warnings_for_results
 
 logger = logging.getLogger(__name__)
 
@@ -71,6 +72,7 @@ DbSession = Annotated[Session, Depends(get_db)]
 OrganizationId = Annotated[uuid.UUID, Depends(get_current_organization_id)]
 Sessions = Annotated[SessionFactory, Depends(get_session_factory)]
 Dispatcher = Annotated[RunDispatcher, Depends(get_run_dispatcher)]
+
 
 # The sources of every run, in the order the screen shows them.
 RUN_SOURCES = (vies.SOURCE, bmf.SOURCE, hfu.SOURCE)
@@ -100,6 +102,7 @@ class ReasonRead(BaseModel):
     """What one source contributes to the overall result (S5.2)."""
 
     source: str
+
     # null: the source gave no result at all.
     status: CheckStatus | None
     level: Level
@@ -109,13 +112,17 @@ class OverallRead(BaseModel):
     """Overall traffic light of a finished run (S5.2, app/checks/overall.py)."""
 
     level: Level
+
     # Why, in one to three sentences.
     summary: str
+
     # Every source of the run with the level its result gives.
     reasons: list[ReasonRead]
+
     # Sources that apply to the partner but are not set up on this server
     # (e.g. no Firmenbuch API key), so the run could not ask them.
     not_checked: list[str] = []
+
     # The result is information only; the decision stays with the customer.
     disclaimer: str = DISCLAIMER
 
@@ -148,25 +155,34 @@ class OverallRead(BaseModel):
 class RunRead(BaseModel):
     id: uuid.UUID
     partner_id: uuid.UUID
+
     # running -> complete (every source answered) or incomplete (a source failed).
     status: str
+
     # Every source of the run; a source without a result is still "waiting".
     sources: list[str]
     started_at: datetime
     finished_at: datetime | None
+
     # Who started the run: the name at that time, else the e-mail (null for older runs).
     started_by_name: str | None = None
     results: list[CheckRead]
+
     # GREEN, YELLOW or RED with the reasons (S5.2); null while the run is running.
     overall: OverallRead | None = None
+
     # The partner's previous finished run, if there is one (S5.3, re-run).
     previous_run_id: uuid.UUID | None = None
+
     # Sources whose status changed since that run; empty while running.
     changes: list[RunChange] = []
+
     # Trades the job needs, chosen at the start (S4.7); empty if none were chosen.
     required_trades: list[str] = []
+
     # Held / missing / unknown for each of them, from the GISA result.
     required_licences: list[RequiredLicence] = []
+    person_warnings: list[dict[str, str]] = []
     # Financial risk indicator with its figures and statement year (S8.2); null while
     # running, for older runs and when no financial source is set up. Information
     # only: it never changes the overall result.
@@ -180,6 +196,7 @@ class RunRead(BaseModel):
         previous: tuple[CheckRun, list[CheckResult]] | None = None,
         *,
         partner: Partner | None = None,
+        db: Session | None = None,
     ) -> "RunRead":
         order = {source: index for index, source in enumerate(run.sources)}
         ordered = sorted(results, key=lambda r: order.get(r.source, len(order)))
@@ -206,12 +223,28 @@ class RunRead(BaseModel):
             changes=_changes(results, previous[1]) if previous else [],
             required_trades=list(run.required_trades or []),
             required_licences=compare_run(run, results),
+            person_warnings=_saved_person_warnings(run, db) if db is not None else [],
             financial_indicator=(
                 FinancialIndicator.model_validate(run.financial_indicator)
                 if run.financial_indicator
                 else None
             ),
         )
+
+
+def _person_warnings(results: list[CheckResult], db: Session) -> list[dict[str, str]]:
+    """Retained for focused matching tests; final results use saved evidence."""
+    return warnings_for_results(results, db)
+
+
+def _saved_person_warnings(run: CheckRun, db: Session) -> list[dict[str, str]]:
+    """Use the immutable snapshot, not today's changing BMF list."""
+    if run.status == RUNNING:
+        return []
+    content = db.scalar(
+        select(EvidenceRecord.content).where(EvidenceRecord.run_id == run.id)
+    )
+    return json.loads(content).get("person_warnings", []) if content else []
 
 
 def _changes(
@@ -408,10 +441,10 @@ def get_check_run(
     # A run interrupted by a crash would otherwise stay "running" forever (T5.1.5).
     close_if_stale(db, run)
     if run.status == RUNNING:
-        return RunRead.from_run(run, _results(db, run))
+        return RunRead.from_run(run, _results(db, run), db=db)
     partner = db.get(Partner, run.partner_id)
     return RunRead.from_run(
-        run, _results(db, run), _previous_run(db, run), partner=partner
+        run, _results(db, run), _previous_run(db, run), partner=partner, db=db
     )
 
 

@@ -46,6 +46,7 @@ TEXTS = {
         "list_version": "List as of",
         "explanation": "Explanation",
         "required": "Required licences",
+        "person_warnings": "Possible person matches - review required",
         "financial": "Financial risk indicator",
         "financial_info": ("Information only. It does not change the overall result."),
         "indicator": "Indicator",
@@ -96,6 +97,7 @@ TEXTS = {
         "list_version": "Listenstand",
         "explanation": "Erläuterung (Englisch)",
         "required": "Erforderliche Gewerbeberechtigungen",
+        "person_warnings": "Moegliche Personenuebereinstimmungen - Pruefung erforderlich",
         "financial": "Finanzieller Risikoindikator",
         "financial_info": ("Nur zur Information. Er ändert das Gesamtergebnis nicht."),
         "indicator": "Indikator",
@@ -379,6 +381,21 @@ def render_report(
             pdf.row("list_version", time_text(result["list_version"], language))
         pdf.row("explanation", result["explanation"])
         pdf.ln(1)
+
+    warnings = content.get("person_warnings") or []
+    if warnings:
+        pdf.heading("person_warnings")
+        for warning in warnings:
+            pdf.set_font("DejaVu", "", 9)
+            pdf.multi_cell(
+                0,
+                5,
+                f"{warning['person']} - {warning['role']} - {warning['source']} "
+                f"({warning['status']}): {warning['reason']}",
+                new_x="LMARGIN",
+                new_y="NEXT",
+            )
+            pdf.ln(1)
 
     required = content.get("required_licences") or []
     if required:
