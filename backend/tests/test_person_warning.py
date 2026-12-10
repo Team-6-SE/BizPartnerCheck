@@ -1,4 +1,7 @@
 from datetime import date
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+
 
 from app.checks.person_warning import match_persons
 
@@ -40,8 +43,6 @@ def test_partial_name_not_matched():
     assert match_persons([person()], [bmf_entry("Ahmed")]) == []
 
 
-from types import SimpleNamespace
-from unittest.mock import MagicMock
 
 
 def test_person_warning_from_bmf_database():
