@@ -309,10 +309,6 @@ _ERROR_MESSAGES = {
 @router.get(
     "",
     response_model=SearchOut,
-    responses={
-        422: {"description": "Name too short"},
-        503: {"description": "Search not set up or the register did not answer"},
-    },
 )
 def search_register(
     searcher: Annotated[RegisterSearch, Depends(get_register_search)],

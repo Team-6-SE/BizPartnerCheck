@@ -66,7 +66,7 @@ uv run uvicorn app.main:app --reload   # starts the API on http://localhost:8000
 ```
 
 - Health check: http://localhost:8000/health → `{"status": "ok"}`
-- Interactive API docs: http://localhost:8000/docs
+- Interactive API docs: http://localhost:8000/api/v1/docs (OpenAPI document: http://localhost:8000/api/v1/openapi.json). Connecting ERP software: [docs/developer-guide.md](docs/developer-guide.md)
 - Everything under `/api/v1` needs a sign-in token (otherwise `401`). Use the web app, or see [docs/authentication.md](docs/authentication.md) for calling the API by hand.
 - Run the tests: `uv run pytest` (in `backend`, database must be running). The tests never call the real VIES service.
 - Lint: `uv run ruff check .` (add `--fix` to fix simple problems automatically)

@@ -112,6 +112,7 @@ def _manageable_target(
 def list_users(
     _admin: OrgAdmin, directory: Directory, organization_id: OrganizationId
 ) -> list[dict[str, Any]]:
+    """Users of the organisation with role and status (organisation admins)."""
     _verify_active_admin(_admin, directory, organization_id)
     return [
         _present(directory, u)
@@ -127,6 +128,7 @@ def invite_user(
     directory: Directory,
     organization_id: OrganizationId,
 ) -> dict[str, Any]:
+    """Invite a user by email; they set their password from the invitation email."""
     _verify_active_admin(_admin, directory, organization_id)
     email = body.email.strip().lower()
     if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
@@ -145,6 +147,7 @@ def resend_invitation(
     directory: Directory,
     organization_id: OrganizationId,
 ) -> dict[str, str]:
+    """Send the invitation email again to a user who has not verified it yet."""
     _verify_active_admin(_admin, directory, organization_id)
     user = _manageable_target(directory, user_id, organization_id)
     if user.get("emailVerified"):
@@ -164,6 +167,7 @@ def change_role(
     organization_id: OrganizationId,
     db: DbSession,
 ) -> dict[str, Any]:
+    """Change the role of a user. The last active organisation admin keeps theirs."""
     _scoped_lock(db, organization_id)
     try:
         _verify_active_admin(_admin, directory, organization_id)
@@ -186,6 +190,7 @@ def change_status(
     organization_id: OrganizationId,
     db: DbSession,
 ) -> dict[str, Any]:
+    """Disable or enable a user. Disabled users cannot sign in."""
     _scoped_lock(db, organization_id)
     try:
         _verify_active_admin(_admin, directory, organization_id)
@@ -210,6 +215,7 @@ def delete_user(
     organization_id: OrganizationId,
     db: DbSession,
 ) -> dict[str, str]:
+    """Remove a user from the organisation and delete their sign-in account."""
     _scoped_lock(db, organization_id)
     try:
         _verify_active_admin(_admin, directory, organization_id)
