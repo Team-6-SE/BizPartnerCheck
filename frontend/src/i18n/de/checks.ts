@@ -30,6 +30,10 @@ export const checkPage: Messages<typeof en.checkPage> = {
     'Die Quellen werden noch abgefragt. Das Gesamtergebnis erscheint, sobald jede Quelle geantwortet hat.',
   eachCheck: 'Ergebnis jeder Prüfung',
   waitingFor: 'Warten auf {{source}}…',
+  personWarnings: {
+  title: 'Warnungen zu Personen',
+  needsReview: 'Mögliche Übereinstimmung – bitte überprüfen',
+},
 }
 
 export const requiredLicences: Messages<typeof en.requiredLicences> = {

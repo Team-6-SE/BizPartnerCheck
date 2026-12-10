@@ -179,7 +179,25 @@ export function CheckResultPage() {
               !run.results.some((result) => result.source.toUpperCase() === 'GISA')
             }
           />
+          
+{(run.person_warnings?.length ?? 0) > 0 && (
+  <section className="rounded-xl border p-4 space-y-3">
+    <h2 className="font-semibold">
+      {t('checkPage.personWarnings.title')}
+    </h2>
+    {run.person_warnings?.map((warning, index) => (
+      <div key={index} className="rounded-lg border p-3">
+        <p className="font-medium">{warning.person}</p>
+        <p className="text-sm">{warning.role} — {warning.source}</p>
+        <p className="text-sm text-amber-600">
+          {t('checkPage.personWarnings.needsReview')}
+        </p>
+      </div>
+    ))}
+  </section>
+)}
 
+        
           <section aria-labelledby="sources-title" className="flex flex-col gap-3">
             <h2 id="sources-title" className="font-heading text-lg font-semibold">
               {t('checkPage.eachCheck')}

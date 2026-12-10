@@ -55,7 +55,7 @@ from app.checks.runs import (
     is_stale,
     start_run,
 )
-from app.db.models import CheckResult, CheckRun, EvidenceRecord, Partner
+from app.db.models import BmfListEntry, CheckResult, CheckRun, EvidenceRecord, Partner
 from app.db.session import get_db
 from app.errors import api_error
 from app.partners.router import CheckRead
@@ -73,6 +73,7 @@ Sessions = Annotated[SessionFactory, Depends(get_session_factory)]
 Dispatcher = Annotated[RunDispatcher, Depends(get_run_dispatcher)]
 
 
+# The sources of every run, in the order the screen shows them.
 RUN_SOURCES = (vies.SOURCE, bmf.SOURCE, hfu.SOURCE)
 
 
@@ -101,6 +102,8 @@ class ReasonRead(BaseModel):
 
     source: str
 
+    # null: the source gave no result at all.
+
     status: CheckStatus | None
     level: Level
 
@@ -110,11 +113,21 @@ class OverallRead(BaseModel):
 
     level: Level
 
+    # Why, in one to three sentences.
+
     summary: str
+
+    # Every source of the run with the level its result gives.
 
     reasons: list[ReasonRead]
 
+    # Sources that apply to the partner but are not set up on this server
+
+    # (e.g. no Firmenbuch API key), so the run could not ask them.
+
     not_checked: list[str] = []
+
+    # The result is information only; the decision stays with the customer.
 
     disclaimer: str = DISCLAIMER
 
@@ -148,22 +161,38 @@ class RunRead(BaseModel):
     id: uuid.UUID
     partner_id: uuid.UUID
 
+    # running -> complete (every source answered) or incomplete (a source failed).
+
     status: str
+
+    # Every source of the run; a source without a result is still "waiting".
 
     sources: list[str]
     started_at: datetime
     finished_at: datetime | None
 
+    # Who started the run: the name at that time, else the e-mail (null for older runs).
+
     started_by_name: str | None = None
     results: list[CheckRead]
 
+    # GREEN, YELLOW or RED with the reasons (S5.2); null while the run is running.
+
     overall: OverallRead | None = None
+
+    # The partner's previous finished run, if there is one (S5.3, re-run).
 
     previous_run_id: uuid.UUID | None = None
 
+    # Sources whose status changed since that run; empty while running.
+
     changes: list[RunChange] = []
 
+    # Trades the job needs, chosen at the start (S4.7); empty if none were chosen.
+
     required_trades: list[str] = []
+
+    # Held / missing / unknown for each of them, from the GISA result.
 
     required_licences: list[RequiredLicence] = []
     person_warnings: list[dict[str, str]] = []
@@ -176,6 +205,7 @@ class RunRead(BaseModel):
         previous: tuple[CheckRun, list[CheckResult]] | None = None,
         *,
         partner: Partner | None = None,
+        db: Session | None = None,
     ) -> "RunRead":
         order = {source: index for index, source in enumerate(run.sources)}
         ordered = sorted(results, key=lambda r: order.get(r.source, len(order)))
@@ -202,23 +232,53 @@ class RunRead(BaseModel):
             changes=_changes(results, previous[1]) if previous else [],
             required_trades=list(run.required_trades or []),
             required_licences=compare_run(run, results),
-            person_warnings=_person_warnings(results),
+           person_warnings=_person_warnings(results, db) if db is not None else [],
         )
 
 
-def _person_warnings(results: list[CheckResult]) -> list[dict[str, str]]:
+def _person_warnings(
+    results: list[CheckResult], db: Session
+) -> list[dict[str, str]]:
     raw = {
-        r.source: r.raw_response for r in results if isinstance(r.raw_response, dict)
+        r.source.upper(): r.raw_response
+        for r in results
+        if isinstance(r.raw_response, dict)
     }
 
-    persons = []
-    for source in ("firmenbuch", "gisa"):
-        data = raw.get(source, {})
-        persons.extend(data.get("persons", []))
+    persons = raw.get("FIRMENBUCH", {}).get("persons", [])
+    if not isinstance(persons, list):
+        return []
 
-    bmf_entries = raw.get("bmf", {}).get("entries", [])
-    return match_persons(persons, bmf_entries)
+    from app.bmf.names import normalize_name
 
+    names = {
+        normalize_name(p["name"])
+        for p in persons
+        if isinstance(p, dict) and isinstance(p.get("name"), str)
+    }
+
+    if not names:
+        return []
+
+    entries = db.scalars(
+        select(BmfListEntry).where(
+            BmfListEntry.normalized_name.in_(names),
+            BmfListEntry.birth_date.is_not(None),
+            BmfListEntry.removed_at.is_(None),
+        )
+    ).all()
+
+    return match_persons(
+        [{**p, "source": "FIRMENBUCH"} for p in persons if isinstance(p, dict)],
+        [
+            {
+                "name": e.name,
+                "birth_date": e.birth_date,
+                "removed_at": e.removed_at,
+            }
+            for e in entries
+        ],
+    )
 
 def _changes(
     results: list[CheckResult], previous: list[CheckResult]
@@ -420,10 +480,10 @@ def get_check_run(
     # A run interrupted by a crash would otherwise stay "running" forever (T5.1.5).
     close_if_stale(db, run)
     if run.status == RUNNING:
-        return RunRead.from_run(run, _results(db, run))
+        return RunRead.from_run(run, _results(db, run), db=db)
     partner = db.get(Partner, run.partner_id)
     return RunRead.from_run(
-        run, _results(db, run), _previous_run(db, run), partner=partner
+        run, _results(db, run), _previous_run(db, run), partner=partner, db=db
     )
 
 

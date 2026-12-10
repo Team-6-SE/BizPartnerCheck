@@ -26,6 +26,10 @@ export const checkPage = {
   stillAsking: 'The sources are still being asked. The overall result appears when every source has answered.',
   eachCheck: 'Result of each check',
   waitingFor: 'Waiting for {{source}}…',
+  personWarnings: {
+  title: 'Person warnings',
+  needsReview: 'Possible match — please review',
+},
 }
 
 /** Licences the job needs (S4.7). */
