@@ -82,6 +82,9 @@ def run_data(db: Session, run_id: uuid.UUID) -> dict[str, Any]:
     # Only when chosen (S4.7), so records of runs without them stay as they were.
     if run.required_trades:
         data["required_trades"] = list(run.required_trades)
+    # Only when a financial source is set up (S8.2), for the same reason.
+    if run.financial_indicator is not None:
+        data["financial_indicator"] = run.financial_indicator
     return data
 
 

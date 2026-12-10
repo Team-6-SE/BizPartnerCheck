@@ -23,6 +23,8 @@ from app.auth import AuthenticatedUser, get_current_user, require_business_role
 from app.bmf.background import bmf_import_schedule
 from app.bmf.router import router as bmf_admin_router
 from app.checks.overall import DISCLAIMER, Rules
+from app.financials.indicator import Thresholds
+from app.financials.source import check_source_setting
 from app.checks.api import router as check_api_router
 from app.checks.router import router as runs_router
 from app.checks.runs import close_stale_runs_at_startup
@@ -61,6 +63,9 @@ async def lifespan(app_: FastAPI) -> AsyncIterator[None]:
     check_adapter_settings(SOURCES)
     # The same for a wrong OVERALL_LEVEL_* value (S5.2).
     Rules.from_env()
+    # And for the financial risk indicator (S8.2): source and thresholds.
+    check_source_setting()
+    Thresholds.from_env()
     if not firmenbuch.is_enabled():
         logger.warning(
             "Firmenbuch: FIRMENBUCH_API_KEY is not set, so check runs leave the "

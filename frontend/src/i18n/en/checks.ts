@@ -46,6 +46,28 @@ export const requiredLicences = {
   allHeld: 'The partner holds all {{total}} required licences.',
 }
 
+/** Financial risk indicator (S8.2). */
+export const financialIndicator = {
+  title: 'Financial risk indicator',
+  info: 'Information only. It does not change the overall result.',
+  state: {
+    RISK: 'Signs of financial risk',
+    NO_SIGNS: 'No signs of financial risk',
+    NO_DATA: 'No data',
+  },
+  statementYear: 'Statement year',
+  balanceSheetDate: 'Balance sheet date',
+  filedAt: 'Filed on',
+  filingDue: 'Filing deadline',
+  notKnown: 'Not known',
+  equity: 'Equity',
+  totalAssets: 'Total assets',
+  equityRatio: 'Equity ratio',
+  thresholds: 'Rules: equity ratio at least {{ratio}}, statement filed within {{months}} months.',
+  source: 'Data source',
+  sampleData: 'Sample data, not real figures',
+}
+
 /** Notes and decisions on a check (S6.4). */
 export const notes = {
   title: 'Notes and decisions',
