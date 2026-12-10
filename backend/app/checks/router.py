@@ -55,13 +55,13 @@ from app.checks.runs import (
     is_stale,
     start_run,
 )
-from app.db.models import BmfListEntry, CheckResult, CheckRun, EvidenceRecord, Partner
+from app.db.models import CheckResult, CheckRun, EvidenceRecord, Partner
 from app.db.session import get_db
 from app.errors import api_error
 from app.partners.router import CheckRead
 from app.tenancy import get_current_organization_id
 from app.platform.status import require_active_organization
-from app.checks.person_warning import match_persons
+from app.checks.person_warning import warnings_for_results
 
 logger = logging.getLogger(__name__)
 
@@ -103,7 +103,6 @@ class ReasonRead(BaseModel):
     source: str
 
     # null: the source gave no result at all.
-
     status: CheckStatus | None
     level: Level
 
@@ -114,21 +113,16 @@ class OverallRead(BaseModel):
     level: Level
 
     # Why, in one to three sentences.
-
     summary: str
 
     # Every source of the run with the level its result gives.
-
     reasons: list[ReasonRead]
 
     # Sources that apply to the partner but are not set up on this server
-
     # (e.g. no Firmenbuch API key), so the run could not ask them.
-
     not_checked: list[str] = []
 
     # The result is information only; the decision stays with the customer.
-
     disclaimer: str = DISCLAIMER
 
     @classmethod
@@ -162,38 +156,30 @@ class RunRead(BaseModel):
     partner_id: uuid.UUID
 
     # running -> complete (every source answered) or incomplete (a source failed).
-
     status: str
 
     # Every source of the run; a source without a result is still "waiting".
-
     sources: list[str]
     started_at: datetime
     finished_at: datetime | None
 
     # Who started the run: the name at that time, else the e-mail (null for older runs).
-
     started_by_name: str | None = None
     results: list[CheckRead]
 
     # GREEN, YELLOW or RED with the reasons (S5.2); null while the run is running.
-
     overall: OverallRead | None = None
 
     # The partner's previous finished run, if there is one (S5.3, re-run).
-
     previous_run_id: uuid.UUID | None = None
 
     # Sources whose status changed since that run; empty while running.
-
     changes: list[RunChange] = []
 
     # Trades the job needs, chosen at the start (S4.7); empty if none were chosen.
-
     required_trades: list[str] = []
 
     # Held / missing / unknown for each of them, from the GISA result.
-
     required_licences: list[RequiredLicence] = []
     person_warnings: list[dict[str, str]] = []
 
@@ -232,51 +218,23 @@ class RunRead(BaseModel):
             changes=_changes(results, previous[1]) if previous else [],
             required_trades=list(run.required_trades or []),
             required_licences=compare_run(run, results),
-            person_warnings=_person_warnings(results, db) if db is not None else [],
+            person_warnings=_saved_person_warnings(run, db) if db is not None else [],
         )
 
 
 def _person_warnings(results: list[CheckResult], db: Session) -> list[dict[str, str]]:
-    raw = {
-        r.source.upper(): r.raw_response
-        for r in results
-        if isinstance(r.raw_response, dict)
-    }
+    """Retained for focused matching tests; final results use saved evidence."""
+    return warnings_for_results(results, db)
 
-    persons = raw.get("FIRMENBUCH", {}).get("persons", [])
-    if not isinstance(persons, list):
+
+def _saved_person_warnings(run: CheckRun, db: Session) -> list[dict[str, str]]:
+    """Use the immutable snapshot, not today's changing BMF list."""
+    if run.status == RUNNING:
         return []
-
-    from app.bmf.names import normalize_name
-
-    names = {
-        normalize_name(p["name"])
-        for p in persons
-        if isinstance(p, dict) and isinstance(p.get("name"), str)
-    }
-
-    if not names:
-        return []
-
-    entries = db.scalars(
-        select(BmfListEntry).where(
-            BmfListEntry.normalized_name.in_(names),
-            BmfListEntry.birth_date.is_not(None),
-            BmfListEntry.removed_at.is_(None),
-        )
-    ).all()
-
-    return match_persons(
-        [{**p, "source": "FIRMENBUCH"} for p in persons if isinstance(p, dict)],
-        [
-            {
-                "name": e.name,
-                "birth_date": e.birth_date,
-                "removed_at": e.removed_at,
-            }
-            for e in entries
-        ],
+    content = db.scalar(
+        select(EvidenceRecord.content).where(EvidenceRecord.run_id == run.id)
     )
+    return json.loads(content).get("person_warnings", []) if content else []
 
 
 def _changes(
