@@ -43,18 +43,12 @@ def test_partial_name_not_matched():
     assert match_persons([person()], [bmf_entry("Ahmed")]) == []
 
 
-
-
 def test_person_warning_from_bmf_database():
     from app.checks.router import _person_warnings
 
     result = SimpleNamespace(
         source="FIRMENBUCH",
-        raw_response={
-            "persons": [
-                {"name": "Ahmed Ali", "role": "Manager"}
-            ]
-        },
+        raw_response={"persons": [{"name": "Ahmed Ali", "role": "Manager"}]},
     )
 
     db = MagicMock()
@@ -73,6 +67,7 @@ def test_person_warning_from_bmf_database():
     assert warnings[0]["person"] == "Ahmed Ali"
     assert warnings[0]["status"] == "needs_review"
 
+
 def test_real_check_warns_about_bmf_listed_person(
     client, db, fake_firmenbuch, monkeypatch
 ):
@@ -85,18 +80,14 @@ def test_real_check_warns_about_bmf_listed_person(
     # The imported fixture includes a listed individual, not just companies.
     feed = Path(__file__).parent / "fixtures" / "bmf_feed_sample.xml"
     imported = datetime.now(UTC) - timedelta(hours=1)
-    record = run_import(
-        db, feed.read_bytes(), trigger="schedule", now=lambda: imported
-    )
+    record = run_import(db, feed.read_bytes(), trigger="schedule", now=lambda: imported)
     assert record.status == "SUCCESS"
 
     # Enable this source in a full run; conftest already replaces network calls.
     monkeypatch.setenv("FIRMENBUCH_ADAPTER", "fake-ok")
     fake_firmenbuch.answer = {
         **fake_firmenbuch.answer,
-        "persons": [
-            {"name": "NOVÁK Péter", "role": "Director", "since": "2020-01-15"}
-        ],
+        "persons": [{"name": "NOVÁK Péter", "role": "Director", "since": "2020-01-15"}],
     }
 
     response = client.post(
