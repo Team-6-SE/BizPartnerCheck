@@ -12,6 +12,7 @@ import { disclaimer, levelTitle } from '@/lib/overall-result'
 import { PageHeader } from '@/components/page-header'
 import { ReportDownload } from '@/components/report-download'
 import { RequiredLicences } from '@/components/required-licences'
+import { FinancialIndicator } from '@/components/financial-indicator'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -179,6 +180,8 @@ export function CheckResultPage() {
               !run.results.some((result) => result.source.toUpperCase() === 'GISA')
             }
           />
+
+          <FinancialIndicator indicator={run.financial_indicator} />
 
           <section aria-labelledby="sources-title" className="flex flex-col gap-3">
             <h2 id="sources-title" className="font-heading text-lg font-semibold">

@@ -56,6 +56,7 @@ from app.checks.runs import (
     start_run,
 )
 from app.db.models import CheckResult, CheckRun, EvidenceRecord, Partner
+from app.financials.indicator import FinancialIndicator
 from app.db.session import get_db
 from app.errors import api_error
 from app.partners.router import CheckRead
@@ -166,6 +167,10 @@ class RunRead(BaseModel):
     required_trades: list[str] = []
     # Held / missing / unknown for each of them, from the GISA result.
     required_licences: list[RequiredLicence] = []
+    # Financial risk indicator with its figures and statement year (S8.2); null while
+    # running, for older runs and when no financial source is set up. Information
+    # only: it never changes the overall result.
+    financial_indicator: FinancialIndicator | None = None
 
     @classmethod
     def from_run(
@@ -201,6 +206,11 @@ class RunRead(BaseModel):
             changes=_changes(results, previous[1]) if previous else [],
             required_trades=list(run.required_trades or []),
             required_licences=compare_run(run, results),
+            financial_indicator=(
+                FinancialIndicator.model_validate(run.financial_indicator)
+                if run.financial_indicator
+                else None
+            ),
         )
 
 
