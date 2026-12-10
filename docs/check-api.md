@@ -5,6 +5,10 @@ clicking in the app: it sends the partner's numbers, gets a check id back at onc
 asks for the result a few seconds later. The check is the same as the "Check" button:
 same sources, same overall result, same history entry and PDF report.
 
+New here? Start with the step-by-step [developer guide](developer-guide.md); the full
+reference with examples and error codes is the OpenAPI document at `/api/v1/openapi.json`
+(interactive: `/api/v1/docs`). Versioning rules: [api-versioning.md](api-versioning.md).
+
 You need an API token with scope **checker** to start checks (scope **reviewer** can
 only read them). How to create one and get an access token: [api-tokens.md](api-tokens.md).
 A signed-in user (checker or org admin) can call the same endpoints.
@@ -111,6 +115,9 @@ curl -s -o report.pdf http://localhost:8000/api/v1/runs/<check_id>/report.pdf -H
 ```
 
 The access token lives 5 minutes; get a new one with the same call when it expires.
+
+A complete client in Python (token renewal, polling, retries, PDF):
+[`backend/examples/check_client.py`](../backend/examples/check_client.py).
 
 ## Data
 

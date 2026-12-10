@@ -58,6 +58,11 @@ def register(
     body: RegistrationRequest,
     db: Session = Depends(get_db),
 ):
+    """Register a new organisation and its first admin (no token needed).
+
+    The admin gets an email to verify the address and set a password. Leave
+    `website` empty: it is a trap for bots.
+    """
     ip_address = request.client.host if request.client else "unknown"
 
     if not check_rate_limit(ip_address):

@@ -200,13 +200,6 @@ def _find_or_create_partner(
     "",
     response_model=CheckAccepted,
     status_code=status.HTTP_202_ACCEPTED,
-    responses={
-        404: {"description": "Partner not found"},
-        409: {"description": "Archived partner, numbers do not match, or key reused"},
-        422: {"description": "Invalid numbers or request"},
-        429: {"description": "Too many requests with this API token"},
-        503: {"description": "The check queue is not reachable"},
-    },
 )
 def start_check(
     body: CheckRequest,
@@ -280,7 +273,6 @@ def start_check(
 @router.get(
     "/{check_id}",
     response_model=CheckAccepted,
-    responses={404: {"description": "Check not found"}},
 )
 def get_check(
     check_id: uuid.UUID, db: DbSession, organization_id: OrganizationId

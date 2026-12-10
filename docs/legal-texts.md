@@ -40,7 +40,7 @@ from an e-mail) reuse the remembered address.
 |---|---|
 | Result screen, partner page | `overall.disclaimer` in the API answer, fallback `overall.disclaimer` in the web app's texts |
 | PDF report | `DISCLAIMER` (English) and, for German reports, `translate(DISCLAIMER, "de")` |
-| API documentation (`/docs`, `/openapi.json`) | `info.description`, English and German |
+| API documentation (`/api/v1/docs`, `/api/v1/openapi.json`) | `info.description`, English and German |
 | Terms of use | `{{disclaimer}}` = `overall.disclaimer` |
 
 The English text is `DISCLAIMER` in `backend/app/checks/overall.py`, the German one its entry in `app/i18n/de.py`.

@@ -306,11 +306,6 @@ def validated_trades(ids: list[str] | None) -> list[str]:
     "/partners/{partner_id}/runs",
     response_model=RunRead,
     status_code=status.HTTP_202_ACCEPTED,
-    responses={
-        404: {"description": "Partner not found"},
-        409: {"description": "Partner is archived"},
-        503: {"description": "The check queue is not reachable"},
-    },
 )
 def start_check_run(
     partner_id: uuid.UUID,
@@ -386,7 +381,6 @@ def start_check_run(
 @router.get(
     "/runs/{run_id}",
     response_model=RunRead,
-    responses={404: {"description": "Run not found"}},
 )
 def get_check_run(
     run_id: uuid.UUID, db: DbSession, organization_id: OrganizationId
