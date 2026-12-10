@@ -56,6 +56,7 @@ from app.checks.runs import (
     start_run,
 )
 from app.db.models import CheckResult, CheckRun, EvidenceRecord, Partner
+from app.financials.indicator import FinancialIndicator
 from app.db.session import get_db
 from app.errors import api_error
 from app.partners.router import CheckRead
@@ -182,6 +183,10 @@ class RunRead(BaseModel):
     # Held / missing / unknown for each of them, from the GISA result.
     required_licences: list[RequiredLicence] = []
     person_warnings: list[dict[str, str]] = []
+    # Financial risk indicator with its figures and statement year (S8.2); null while
+    # running, for older runs and when no financial source is set up. Information
+    # only: it never changes the overall result.
+    financial_indicator: FinancialIndicator | None = None
 
     @classmethod
     def from_run(
@@ -219,6 +224,11 @@ class RunRead(BaseModel):
             required_trades=list(run.required_trades or []),
             required_licences=compare_run(run, results),
             person_warnings=_saved_person_warnings(run, db) if db is not None else [],
+            financial_indicator=(
+                FinancialIndicator.model_validate(run.financial_indicator)
+                if run.financial_indicator
+                else None
+            ),
         )
 
 
@@ -339,11 +349,6 @@ def validated_trades(ids: list[str] | None) -> list[str]:
     "/partners/{partner_id}/runs",
     response_model=RunRead,
     status_code=status.HTTP_202_ACCEPTED,
-    responses={
-        404: {"description": "Partner not found"},
-        409: {"description": "Partner is archived"},
-        503: {"description": "The check queue is not reachable"},
-    },
 )
 def start_check_run(
     partner_id: uuid.UUID,
@@ -419,7 +424,6 @@ def start_check_run(
 @router.get(
     "/runs/{run_id}",
     response_model=RunRead,
-    responses={404: {"description": "Run not found"}},
 )
 def get_check_run(
     run_id: uuid.UUID, db: DbSession, organization_id: OrganizationId

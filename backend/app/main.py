@@ -11,12 +11,20 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.adapters import bmf, firmenbuch, gisa, hfu, vies
+from app.api_docs import (
+    DOCS_URL,
+    OPENAPI_URL,
+    PUBLIC_PATHS,
+    install as install_api_docs,
+)
 from app.api_tokens.router import router as api_tokens_router
 from app.adapters.fake import check_adapter_settings
 from app.auth import AuthenticatedUser, get_current_user, require_business_role
 from app.bmf.background import bmf_import_schedule
 from app.bmf.router import router as bmf_admin_router
 from app.checks.overall import DISCLAIMER, Rules
+from app.financials.indicator import Thresholds
+from app.financials.source import check_source_setting
 from app.checks.api import router as check_api_router
 from app.checks.router import router as runs_router
 from app.checks.runs import close_stale_runs_at_startup
@@ -55,6 +63,9 @@ async def lifespan(app_: FastAPI) -> AsyncIterator[None]:
     check_adapter_settings(SOURCES)
     # The same for a wrong OVERALL_LEVEL_* value (S5.2).
     Rules.from_env()
+    # And for the financial risk indicator (S8.2): source and thresholds.
+    check_source_setting()
+    Thresholds.from_env()
     if not firmenbuch.is_enabled():
         logger.warning(
             "Firmenbuch: FIRMENBUCH_API_KEY is not set, so check runs leave the "
@@ -74,6 +85,18 @@ async def lifespan(app_: FastAPI) -> AsyncIterator[None]:
 # T9.4.3: the API documentation shows the same disclaimer as the result screen and the PDF.
 API_DESCRIPTION = f"""Checks business partners against official registers and lists.
 
+**Getting started:** get an access token with an API token (client credentials), start
+a check with `POST /api/v1/checks` and poll `GET /api/v1/checks/{{check_id}}` until its
+status is `complete` or `incomplete`. Step by step: `docs/developer-guide.md`.
+
+**Errors:** every error has the body
+`{{"detail": {{"code": "...", "message": "...", "field": "..."}}}}`. Programs react to
+`code`; `message` is for people. Each endpoint lists its codes below.
+
+**Versions:** breaking changes come only with a new path (`/api/v2`); within `/api/v1`
+fields and endpoints are only added, so ignore fields you do not know
+(`docs/api-versioning.md`).
+
 **Disclaimer:** {DISCLAIMER}
 
 **Haftungsausschluss:** {translate(DISCLAIMER, "de")}
@@ -86,11 +109,19 @@ app = FastAPI(
     version="1.0.0",
     description=API_DESCRIPTION,
     lifespan=lifespan,
+    # Under /api, so the staging proxy (infra/Caddyfile) passes them to the backend.
+    openapi_url=OPENAPI_URL,
+    docs_url=DOCS_URL,
+    swagger_ui_oauth2_redirect_url=f"{DOCS_URL}/oauth2-redirect",
+    redoc_url=None,
 )
+# Error responses and examples for every endpoint (SCRUM-215, app/api_docs).
+install_api_docs(app)
 
 REQUEST_PARTS = {"body", "path", "query", "header", "cookie"}
 API_PREFIX = "/api/v1"
-PUBLIC_API_PATHS = {"/api/v1/registration"}
+# The API documentation and the registration work without a token.
+PUBLIC_API_PATHS = PUBLIC_PATHS | {f"{DOCS_URL}/oauth2-redirect"}
 
 
 @app.middleware("http")
@@ -129,6 +160,8 @@ async def answer_in_language(request: Request, call_next):
     if (
         language == "en"
         or "/evidence" in request.url.path
+        # The API documentation stays as written (its text fields are not answers).
+        or request.url.path == OPENAPI_URL
         or not response.headers.get("content-type", "").startswith("application/json")
     ):
         return response
@@ -235,4 +268,5 @@ app.include_router(registration_router)
 
 @app.get("/health", tags=["system"])
 def health() -> dict[str, str]:
+    """`{"status": "ok"}` while the API process runs (for monitoring; no token needed)."""
     return {"status": "ok"}

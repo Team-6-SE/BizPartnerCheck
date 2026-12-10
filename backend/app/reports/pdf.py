@@ -6,7 +6,7 @@ they are stored; only the headings and status words are translated, and times an
 person who started the check are written for people.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Literal
 
@@ -47,6 +47,20 @@ TEXTS = {
         "explanation": "Explanation",
         "required": "Required licences",
         "person_warnings": "Possible person matches - review required",
+        "financial": "Financial risk indicator",
+        "financial_info": ("Information only. It does not change the overall result."),
+        "indicator": "Indicator",
+        "statement_year": "Statement year",
+        "balance_sheet_date": "Balance sheet date",
+        "filed_at": "Filed on",
+        "filing_due_on": "Filing deadline",
+        "equity": "Equity",
+        "total_assets": "Total assets",
+        "equity_ratio": "Equity ratio",
+        "thresholds": "Thresholds",
+        "thresholds_text": "equity ratio at least {ratio}, filed within {months} months",
+        "data_source": "Data source",
+        "fake_data": "SAMPLE DATA, not real figures",
         "integrity": "Integrity",
         "hash": "SHA-256 hash of the record",
         "hash_note": "Check it with GET /api/v1/runs/{run_id}/evidence/verify.",
@@ -84,6 +98,22 @@ TEXTS = {
         "explanation": "Erläuterung (Englisch)",
         "required": "Erforderliche Gewerbeberechtigungen",
         "person_warnings": "Moegliche Personenuebereinstimmungen - Pruefung erforderlich",
+        "financial": "Finanzieller Risikoindikator",
+        "financial_info": ("Nur zur Information. Er ändert das Gesamtergebnis nicht."),
+        "indicator": "Indikator",
+        "statement_year": "Jahresabschluss",
+        "balance_sheet_date": "Bilanzstichtag",
+        "filed_at": "Eingereicht am",
+        "filing_due_on": "Einreichfrist",
+        "equity": "Eigenkapital",
+        "total_assets": "Bilanzsumme",
+        "equity_ratio": "Eigenkapitalquote",
+        "thresholds": "Schwellenwerte",
+        "thresholds_text": (
+            "Eigenkapitalquote mindestens {ratio}, Einreichung binnen {months} Monaten"
+        ),
+        "data_source": "Datenquelle",
+        "fake_data": "BEISPIELDATEN, keine echten Zahlen",
         "integrity": "Integrität",
         "hash": "SHA-256-Hash des Datensatzes",
         "hash_note": "Prüfen mit GET /api/v1/runs/{run_id}/evidence/verify.",
@@ -120,6 +150,19 @@ DECISION = {
         "REJECTED": "Abgelehnt",
         "ON_HOLD": "Zurückgestellt",
         None: "Notiz",
+    },
+}
+# Financial risk indicator (S8.2).
+FINANCIAL_STATE = {
+    "en": {
+        "RISK": "Signs of financial risk",
+        "NO_SIGNS": "No signs of financial risk",
+        "NO_DATA": "No data",
+    },
+    "de": {
+        "RISK": "Hinweise auf finanzielles Risiko",
+        "NO_SIGNS": "Keine Hinweise auf finanzielles Risiko",
+        "NO_DATA": "Keine Daten",
     },
 }
 # Required licences (S4.7): held / missing / unknown.
@@ -211,6 +254,75 @@ class Report(FPDF):
         self.multi_cell(0, 5, text, new_x="LMARGIN", new_y="NEXT")
 
 
+def date_text(value: str | None, language: Language) -> str | None:
+    """'2025-12-31' -> '31.12.2025' / '31 Dec 2025'."""
+    if not value:
+        return None
+    day = date.fromisoformat(value)
+    if language == "de":
+        return f"{day:%d.%m.%Y}"
+    return f"{day.day} {MONTHS[day.month - 1]} {day.year}"
+
+
+def amount_text(value: float, currency: str, language: Language) -> str:
+    """1250000 -> '1,250,000 EUR' / '1.250.000 EUR'."""
+    text = f"{value:,.0f}"
+    if language == "de":
+        text = text.replace(",", ".")
+    return f"{text} {currency}"
+
+
+def percent_text(value: float | None, language: Language) -> str | None:
+    if value is None:
+        return None
+    text = f"{value:.1f}"
+    return f"{text.replace('.', ',') if language == 'de' else text} %"
+
+
+def financial_section(
+    pdf: "Report", indicator: dict[str, Any], language: Language
+) -> None:
+    """The financial risk indicator as stored in the record (S8.2)."""
+    texts = pdf.texts
+    pdf.heading("financial")
+    pdf.set_font("DejaVu", "", 8)
+    pdf.multi_cell(0, 4.6, texts["financial_info"], new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(1)
+    state = indicator["state"]
+    pdf.row("indicator", f"{FINANCIAL_STATE[language].get(state, state)} ({state})")
+    statement = indicator.get("statement")
+    if statement:
+        currency = statement["currency"]
+        pdf.row("statement_year", statement["fiscal_year"])
+        pdf.row(
+            "balance_sheet_date",
+            date_text(statement["balance_sheet_date"], language),
+        )
+        pdf.row("filed_at", date_text(statement.get("filed_at"), language))
+        pdf.row("filing_due_on", date_text(statement["filing_due_on"], language))
+        pdf.row("equity", amount_text(statement["equity"], currency, language))
+        pdf.row(
+            "total_assets", amount_text(statement["total_assets"], currency, language)
+        )
+        pdf.row(
+            "equity_ratio", percent_text(statement["equity_ratio_percent"], language)
+        )
+    thresholds = indicator["thresholds"]
+    pdf.row(
+        "thresholds",
+        texts["thresholds_text"].format(
+            ratio=percent_text(thresholds["equity_ratio_min_percent"], language),
+            months=thresholds["filing_deadline_months"],
+        ),
+    )
+    source = indicator["source"]
+    pdf.row(
+        "data_source",
+        f"{source} ({texts['fake_data']})" if indicator["fake"] else source,
+    )
+    pdf.row("explanation", indicator["explanation"])
+
+
 def note_heading(note: dict[str, Any], language: Language) -> str:
     """'Approved · 28 Nov 2026, 18:00 UTC · Anna Muster (anna@example.com)'."""
     decision = DECISION[language].get(note.get("decision"), note.get("decision"))
@@ -298,6 +410,10 @@ def render_report(
                 0, 5, f"{state}: {item['explanation']}", new_x="LMARGIN", new_y="NEXT"
             )
             pdf.ln(1)
+
+    indicator = content.get("financial_indicator")
+    if indicator:
+        financial_section(pdf, indicator, language)
 
     if notes:
         pdf.heading("notes")

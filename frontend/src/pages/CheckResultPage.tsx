@@ -2,34 +2,25 @@
 import { HistoryIcon, LockIcon, SearchCheckIcon } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router";
 
-import {
-  getCheckRun,
-  startCheckRun,
-  waitForCheckRun,
-  type CheckRun,
-} from "@/api/check-runs";
-import { ApiError, getPartner, type Partner } from "@/api/partners";
-import { canStartChecks, useRoles } from "@/auth/roles";
-import { CheckNotes } from "@/components/check-notes";
-import {
-  Disclaimer,
-  NotCheckedSource,
-  OverallBanner,
-  SourceExplanation,
-} from "@/components/overall-result";
-import { vatCountry } from "@/lib/countries";
-import { disclaimer, levelTitle } from "@/lib/overall-result";
-import { PageHeader } from "@/components/page-header";
-import { ReportDownload } from "@/components/report-download";
-import { RequiredLicences } from "@/components/required-licences";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Spinner } from "@/components/ui/spinner";
-import { useTranslation } from "react-i18next";
-import { currentLanguage } from "@/i18n";
-import { useFormat } from "@/i18n/format";
-import { sourceName } from "@/lib/check-results";
+import { getCheckRun, startCheckRun, waitForCheckRun, type CheckRun } from '@/api/check-runs'
+import { ApiError, getPartner, type Partner } from '@/api/partners'
+import { canStartChecks, useRoles } from '@/auth/roles'
+import { CheckNotes } from '@/components/check-notes'
+import { Disclaimer, NotCheckedSource, OverallBanner, SourceExplanation } from '@/components/overall-result'
+import { vatCountry } from '@/lib/countries'
+import { disclaimer, levelTitle } from '@/lib/overall-result'
+import { PageHeader } from '@/components/page-header'
+import { ReportDownload } from '@/components/report-download'
+import { RequiredLicences } from '@/components/required-licences'
+import { FinancialIndicator } from '@/components/financial-indicator'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Spinner } from '@/components/ui/spinner'
+import { useTranslation } from 'react-i18next'
+import { currentLanguage } from '@/i18n'
+import { useFormat } from '@/i18n/format'
+import { sourceName } from '@/lib/check-results'
 
 /**
  * S5.2 / S6.2: overall result of one check run, with an explained result per source.
@@ -242,6 +233,8 @@ export function CheckResultPage() {
               )
             }
           />
+
+          <FinancialIndicator indicator={run.financial_indicator} />
 
           {(run.person_warnings?.length ?? 0) > 0 && (
             <section className="rounded-xl border p-4 space-y-3">

@@ -136,7 +136,6 @@ def list_notes(
     "/runs/{run_id}/notes",
     response_model=NoteRead,
     status_code=status.HTTP_201_CREATED,
-    responses={409: {"description": "The run is still running"}},
 )
 def add_note(
     run_id: uuid.UUID,
