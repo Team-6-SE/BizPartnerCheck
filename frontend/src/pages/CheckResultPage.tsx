@@ -245,7 +245,7 @@ export function CheckResultPage() {
                 <div key={index} className="rounded-lg border p-3">
                   <p className="font-medium">{warning.person}</p>
                   <p className="text-sm">
-                    {warning.role} - {warning.source}
+                    {warning.role}{" - "}{warning.source}
                   </p>
                   <p className="text-sm text-amber-800">
                     {t("checkPage.personWarnings.needsReview")}

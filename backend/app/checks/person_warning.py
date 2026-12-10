@@ -46,3 +46,41 @@ def match_persons(persons: list[dict], bmf_entries: list[dict]) -> list[dict]:
             )
 
     return warnings
+
+
+def warnings_for_results(results: list, db) -> list[dict[str, str]]:
+    """Snapshot possible BMF person matches for the completed run's evidence."""
+    from sqlalchemy import select
+
+    from app.bmf.names import normalize_name
+    from app.db.models import BmfListEntry
+
+    raw = {
+        r.source.upper(): r.raw_response
+        for r in results
+        if isinstance(r.raw_response, dict)
+    }
+    persons = raw.get("FIRMENBUCH", {}).get("persons", [])
+    if not isinstance(persons, list):
+        return []
+    names = {
+        normalize_name(p["name"])
+        for p in persons
+        if isinstance(p, dict) and isinstance(p.get("name"), str)
+    }
+    if not names:
+        return []
+    entries = db.scalars(
+        select(BmfListEntry).where(
+            BmfListEntry.normalized_name.in_(names),
+            BmfListEntry.birth_date.is_not(None),
+            BmfListEntry.removed_at.is_(None),
+        )
+    ).all()
+    return match_persons(
+        [{**p, "source": "FIRMENBUCH"} for p in persons if isinstance(p, dict)],
+        [
+            {"name": e.name, "birth_date": e.birth_date, "removed_at": e.removed_at}
+            for e in entries
+        ],
+    )
