@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 def send_alert_email(subject: str, message: str) -> bool:
     recipient = os.environ.get("MONITORING_ALERT_EMAIL", "").strip()
     host = os.environ.get("SMTP_HOST", "").strip()
-    sender = os.environ.get("MONITORING_FROM_EMAIL", "").strip()
+    sender = os.environ.get("SMTP_FROM", "").strip()
     if not (recipient and host and sender):
         return False
     mail = EmailMessage()
@@ -29,8 +29,9 @@ def send_alert_email(subject: str, message: str) -> bool:
     mail.set_content(message)
     port = int(os.environ.get("SMTP_PORT", "587"))
     with smtplib.SMTP(host, port, timeout=15) as smtp:
-        smtp.starttls()
-        username = os.environ.get("SMTP_USERNAME")
+        if os.environ.get("SMTP_STARTTLS", "true").lower() in {"1", "true", "yes"}:
+            smtp.starttls()
+        username = os.environ.get("SMTP_USER")
         password = os.environ.get("SMTP_PASSWORD")
         if username and password:
             smtp.login(username, password)
@@ -57,7 +58,7 @@ def check_alerts(previous: frozenset[str]) -> frozenset[str]:
         )
         if not sent:
             logger.warning(
-                "Monitoring email not configured (MONITORING_ALERT_EMAIL, SMTP_HOST, MONITORING_FROM_EMAIL)"
+                "Monitoring email not configured (MONITORING_ALERT_EMAIL, SMTP_HOST, SMTP_FROM)"
             )
     return issues
 

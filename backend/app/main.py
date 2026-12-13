@@ -1,3 +1,4 @@
+from fastapi import HTTPException
 import contextlib
 import json
 import logging
@@ -6,6 +7,8 @@ from collections.abc import AsyncIterator
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.exc import OperationalError
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -42,6 +45,7 @@ from app.i18n import (
 )
 from app.organization.data import retention_schedule
 from app.monitoring.router import router as monitoring_router
+from app.monitoring.logging_setup import configure_logging
 from app.monitoring.request_log import request_logging
 from app.monitoring.alerts import source_alert_schedule
 from app.organization.router import router as organization_router
@@ -63,6 +67,7 @@ SOURCES = (vies.SOURCE, bmf.SOURCE, hfu.SOURCE, firmenbuch.SOURCE, gisa.SOURCE)
 @contextlib.asynccontextmanager
 async def lifespan(app_: FastAPI) -> AsyncIterator[None]:
     # Stops the start on a wrong {SOURCE}_ADAPTER value instead of failing every check.
+    configure_logging()
     check_adapter_settings(SOURCES)
     # The same for a wrong OVERALL_LEVEL_* value (S5.2).
     Rules.from_env()
@@ -281,3 +286,21 @@ app.include_router(registration_router)
 def health() -> dict[str, str]:
     """`{"status": "ok"}` while the API process runs (for monitoring; no token needed)."""
     return {"status": "ok"}
+
+
+@app.get(
+    "/ready",
+    tags=["system"],
+    summary="Check application readiness",
+    description="Check whether the application can reach and query its database.",
+)
+def ready() -> dict[str, str]:
+    try:
+        with SessionLocal() as db:
+            db.execute(text("SELECT 1"))
+    except SQLAlchemyError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Database unavailable",
+        ) from exc
+    return {"status": "ready"}

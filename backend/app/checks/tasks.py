@@ -2,12 +2,19 @@
 
 import uuid
 
-from celery.signals import worker_ready
+from celery.signals import worker_init, worker_ready
 
 from app.checks.executor import default_adapters, execute_run
 from app.checks.runs import close_stale_runs_at_startup
 from app.db.session import SessionLocal
+from app.monitoring.logging_setup import configure_logging
 from app.worker import celery_app
+
+
+@worker_init.connect
+def setup_worker_logging(**_kwargs: object) -> None:
+    configure_logging()
+
 
 TASK_NAME = "checks.run_check"
 

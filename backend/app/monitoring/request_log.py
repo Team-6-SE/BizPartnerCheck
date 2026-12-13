@@ -4,6 +4,7 @@ Avoid request bodies, tokens, query strings, IP addresses, and response content.
 """
 
 import json
+from contextvars import ContextVar
 import logging
 import re
 import time
@@ -12,12 +13,14 @@ import uuid
 from fastapi import Request
 
 logger = logging.getLogger("bizpartnercheck.http")
+correlation_context = ContextVar("correlation_id", default=None)
 _VALID_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 
 
 async def request_logging(request: Request, call_next):
     supplied = request.headers.get("x-correlation-id", "")
     correlation_id = supplied if _VALID_ID.fullmatch(supplied) else uuid.uuid4().hex
+    token = correlation_context.set(correlation_id)
     started = time.monotonic()
     status_code = 500
     try:
@@ -40,3 +43,4 @@ async def request_logging(request: Request, call_next):
                 }
             )
         )
+        correlation_context.reset(token)

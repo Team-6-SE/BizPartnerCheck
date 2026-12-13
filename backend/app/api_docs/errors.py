@@ -180,6 +180,7 @@ _SINGLE_CHECK = {
 # (method, path) -> {status: codes}. Every operation of the API is listed, also
 # those without errors of their own, so a new endpoint cannot be forgotten.
 ENDPOINT_ERRORS: dict[tuple[str, str], dict[int, tuple[str, ...]]] = {
+    ("GET", "/api/v1/admin/monitoring/sources"): {},
     # Check API for ERP software
     ("POST", "/api/v1/checks"): {
         403: ("organization_suspended",),
@@ -358,4 +359,5 @@ ENDPOINT_ERRORS: dict[tuple[str, str], dict[int, tuple[str, ...]]] = {
         503: ("registration_unavailable",),
     },
     ("GET", "/health"): {},
+    ("GET", "/ready"): {},
 }

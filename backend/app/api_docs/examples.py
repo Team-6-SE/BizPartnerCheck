@@ -278,6 +278,21 @@ BMF_IMPORT: dict[str, Any] = {
 }
 
 SCHEMA_EXAMPLES: dict[str, Any] = {
+    "MonitoringResponse": {
+        "checked_at": "2026-12-13T10:00:00Z",
+        "sources": [
+            {
+                "source": "VIES",
+                "status": "healthy",
+                "last_success": "2026-12-13T09:55:00Z",
+                "last_error": None,
+                "last_checked": "2026-12-13T09:55:00Z",
+                "data_age_hours": 0.08,
+                "consecutive_failures": 0,
+                "alert": False,
+            }
+        ],
+    },
     # Requests
     "CheckRequest": {
         "vat_number": "ATU12345678",
@@ -465,6 +480,7 @@ OPERATION_EXAMPLES: dict[tuple[str, str], dict[int, Any]] = {
         }
     },
     ("GET", "/health"): {200: {"status": "ok"}},
+    ("GET", "/ready"): {200: {"status": "ready"}},
     ("GET", "/api/v1/users"): {200: [USER]},
     ("POST", "/api/v1/users/invitations"): {
         201: {**USER, "email_verified": False},

@@ -51,7 +51,11 @@ def summarize_source(
     """Keep a source with no observations UNKNOWN, never accidentally healthy."""
     results = sorted(results, key=lambda row: row.checked_at, reverse=True)
     last_checked = results[0].checked_at if results else None
-    successful = next((r.checked_at for r in results if r.status != "ERROR"), None)
+    # A source that was not queried must not reset its failure count.
+    results = [r for r in results if r.status != "NOT_APPLICABLE"]
+    successful = next(
+        (r.checked_at for r in results if r.status in {"OK", "FINDING", "REVIEW"}), None
+    )
     errored = next((r.checked_at for r in results if r.status == "ERROR"), None)
     consecutive_failures = 0
     for result in results:
@@ -119,6 +123,11 @@ def load_source_health(db: Session) -> MonitoringResponse:
     return MonitoringResponse(checked_at=now, sources=sources)
 
 
-@router.get("/sources", response_model=MonitoringResponse)
+@router.get(
+    "/sources",
+    response_model=MonitoringResponse,
+    summary="Get data source health",
+    description="Platform administrators can inspect recent source checks, failures, data freshness and monitoring alerts.",
+)
 def source_health(db: DbSession, _admin: PlatformAdmin) -> MonitoringResponse:
     return load_source_health(db)
