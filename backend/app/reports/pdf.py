@@ -46,6 +46,7 @@ TEXTS = {
         "list_version": "List as of",
         "explanation": "Explanation",
         "required": "Required licences",
+        "person_warnings": "Possible person matches - review required",
         "financial": "Financial risk indicator",
         "financial_info": ("Information only. It does not change the overall result."),
         "indicator": "Indicator",
@@ -96,6 +97,7 @@ TEXTS = {
         "list_version": "Listenstand",
         "explanation": "Erläuterung (Englisch)",
         "required": "Erforderliche Gewerbeberechtigungen",
+        "person_warnings": "Mögliche Personenübereinstimmungen – Prüfung erforderlich",
         "financial": "Finanzieller Risikoindikator",
         "financial_info": ("Nur zur Information. Er ändert das Gesamtergebnis nicht."),
         "indicator": "Indikator",
@@ -379,6 +381,35 @@ def render_report(
             pdf.row("list_version", time_text(result["list_version"], language))
         pdf.row("explanation", result["explanation"])
         pdf.ln(1)
+
+    warnings = content.get("person_warnings") or []
+    if warnings:
+        pdf.heading("person_warnings")
+        for warning in warnings:
+            pdf.set_font("DejaVu", "", 9)
+            pdf.multi_cell(
+                0,
+                5,
+                f"{warning['person']} - {warning['role']} - {warning['source']} "
+                f"({('Prüfung erforderlich' if language == 'de' else 'Needs review') if warning['status'] == 'needs_review' else warning['status']}): "
+                f"{('Möglicher BMF-Namensabgleich. Identität nicht bestätigt.' if language == 'de' and warning['reason'] == 'Possible BMF name match. Identity not confirmed.' else warning['reason'])}",
+                new_x="LMARGIN",
+                new_y="NEXT",
+            )
+            company = warning.get("fake_company") or {}
+            for k, label in (
+                ("name", "BMF-Eintrag" if language == "de" else "BMF entry"),
+                ("address", "Adresse" if language == "de" else "Address"),
+                (
+                    "decision_date",
+                    "Bescheiddatum" if language == "de" else "Decision date",
+                ),
+            ):
+                if company.get(k):
+                    pdf.multi_cell(
+                        0, 5, f"{label}: {company[k]}", new_x="LMARGIN", new_y="NEXT"
+                    )
+            pdf.ln(1)
 
     required = content.get("required_licences") or []
     if required:

@@ -41,6 +41,14 @@ export type CheckRun = {
   status: CheckRunStatus
   /** Every source of the run, e.g. ["VIES", "BMF", "HFU"]; without a result it is still waiting. */
   sources: string[]
+  person_warnings?: {
+  person: string
+  role: string
+  source: string
+  status: string
+  reason: string
+  fake_company?: { name: string; address: string; decision_date: string }
+}[]
   started_at: string
   finished_at: string | null
   /** Who started the run, by name at that time; null for older runs. */

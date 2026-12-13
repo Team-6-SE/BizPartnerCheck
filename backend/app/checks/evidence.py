@@ -15,6 +15,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.checks.person_warning import warnings_for_results
 from app.checks.licences import compare_run
 from app.checks.overall import (
     DISCLAIMER,
@@ -145,6 +146,9 @@ def record_evidence(
     if required:
         # What the screen showed (S4.7). Not compared by verify: the catalogue can change.
         content["required_licences"] = [r.model_dump() for r in required]
+    results = db.scalars(select(CheckResult).where(CheckResult.run_id == run.id)).all()
+    content["person_warnings"] = warnings_for_results(results, db)
+
     # Stored as text, not JSONB: the hash is over exactly these characters.
     record.content = canonical_json(content)
     record.content_hash = compute_hash(record.content)

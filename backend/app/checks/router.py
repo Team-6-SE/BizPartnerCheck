@@ -32,6 +32,7 @@ from app.adapters.hfu import get_hfu_adapter
 from app.adapters.vies import get_vies_adapter
 from app.auth import AuthenticatedUser
 from app.checks.evidence import verify_evidence
+from app.checks.person_warning import warnings_for_results
 from app.checks.licences import (
     MAX_REQUIRED_TRADES,
     RequiredLicence,
@@ -167,6 +168,7 @@ class RunRead(BaseModel):
     required_trades: list[str] = []
     # Held / missing / unknown for each of them, from the GISA result.
     required_licences: list[RequiredLicence] = []
+    person_warnings: list[dict[str, Any]] = []
     # Financial risk indicator with its figures and statement year (S8.2); null while
     # running, for older runs and when no financial source is set up. Information
     # only: it never changes the overall result.
@@ -180,6 +182,7 @@ class RunRead(BaseModel):
         previous: tuple[CheckRun, list[CheckResult]] | None = None,
         *,
         partner: Partner | None = None,
+        db: Session | None = None,
     ) -> "RunRead":
         order = {source: index for index, source in enumerate(run.sources)}
         ordered = sorted(results, key=lambda r: order.get(r.source, len(order)))
@@ -206,12 +209,28 @@ class RunRead(BaseModel):
             changes=_changes(results, previous[1]) if previous else [],
             required_trades=list(run.required_trades or []),
             required_licences=compare_run(run, results),
+            person_warnings=_saved_person_warnings(run, db) if db is not None else [],
             financial_indicator=(
                 FinancialIndicator.model_validate(run.financial_indicator)
                 if run.financial_indicator
                 else None
             ),
         )
+
+
+def _person_warnings(results: list[CheckResult], db: Session) -> list[dict[str, Any]]:
+    """Compatibility for existing matching tests; uses today's BMF list."""
+    return warnings_for_results(results, db)
+
+
+def _saved_person_warnings(run: CheckRun, db: Session) -> list[dict[str, Any]]:
+    """Read immutable evidence from run completion, never recompute on GET."""
+    if run.status == RUNNING:
+        return []
+    content = db.scalar(
+        select(EvidenceRecord.content).where(EvidenceRecord.run_id == run.id)
+    )
+    return json.loads(content).get("person_warnings", []) if content else []
 
 
 def _changes(
@@ -408,10 +427,10 @@ def get_check_run(
     # A run interrupted by a crash would otherwise stay "running" forever (T5.1.5).
     close_if_stale(db, run)
     if run.status == RUNNING:
-        return RunRead.from_run(run, _results(db, run))
+        return RunRead.from_run(run, _results(db, run), db=db)
     partner = db.get(Partner, run.partner_id)
     return RunRead.from_run(
-        run, _results(db, run), _previous_run(db, run), partner=partner
+        run, _results(db, run), _previous_run(db, run), partner=partner, db=db
     )
 
 

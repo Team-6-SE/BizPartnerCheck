@@ -26,6 +26,14 @@ export const checkPage = {
   stillAsking: 'The sources are still being asked. The overall result appears when every source has answered.',
   eachCheck: 'Result of each check',
   waitingFor: 'Waiting for {{source}}…',
+  personWarnings: {
+    bmfEntry: 'BMF entry',
+    address: 'Address',
+    decisionDate: 'Decision date',
+    title: 'Person warnings',
+    reason: 'Possible BMF name match. Identity not confirmed.',
+    needsReview: 'Possible match — please review',
+  },
 }
 
 /** Licences the job needs (S4.7). */
