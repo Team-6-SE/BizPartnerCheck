@@ -30,9 +30,10 @@ export const checkPage = {
     bmfEntry: 'BMF entry',
     address: 'Address',
     decisionDate: 'Decision date',
-  title: 'Person warnings',
-  needsReview: 'Possible match — please review',
-},
+    title: 'Person warnings',
+    reason: 'Possible BMF name match. Identity not confirmed.',
+    needsReview: 'Possible match — please review',
+  },
 }
 
 /** Licences the job needs (S4.7). */

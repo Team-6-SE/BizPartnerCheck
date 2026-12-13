@@ -34,9 +34,10 @@ export const checkPage: Messages<typeof en.checkPage> = {
     bmfEntry: 'BMF-Eintrag',
     address: 'Adresse',
     decisionDate: 'Bescheiddatum',
-  title: 'Warnungen zu Personen',
-  needsReview: 'Mögliche Übereinstimmung – bitte überprüfen',
-},
+    title: 'Warnungen zu Personen',
+    reason: 'Mögliche Namensübereinstimmung mit der BMF-Liste. Identität nicht bestätigt.',
+    needsReview: 'Mögliche Übereinstimmung – bitte überprüfen',
+  },
 }
 
 export const financialIndicator: Messages<typeof en.financialIndicator> = {

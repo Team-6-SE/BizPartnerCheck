@@ -41,3 +41,5 @@ Treat names, roles and flags as personal data under GDPR: purpose limitation,
 restricted access, data minimisation, retention limits, and human review apply.
 Results are snapshotted in hashed evidence when the run finishes, so later
 changes in the BMF list do not silently change historical warnings.
+
+Note: short tokens such as `di`, `ma` and `ba` can also occur in real names (e.g. "Li Ma"), so title removal can produce false negatives. Review matching rules before using this for automatic decisions.
