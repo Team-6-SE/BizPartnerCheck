@@ -126,7 +126,7 @@ def load_source_health(db: Session) -> MonitoringResponse:
 @router.get(
     "/sources",
     response_model=MonitoringResponse,
-    summary="Get data source health",
+    summary="Get source monitoring status",
     description="Platform administrators can inspect recent source checks, failures, data freshness and monitoring alerts.",
 )
 def source_health(db: DbSession, _admin: PlatformAdmin) -> MonitoringResponse:

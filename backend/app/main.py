@@ -291,7 +291,7 @@ def health() -> dict[str, str]:
 @app.get(
     "/ready",
     tags=["system"],
-    summary="Check application readiness",
+    summary="Check database readiness",
     description="Check whether the application can reach and query its database.",
 )
 def ready() -> dict[str, str]:

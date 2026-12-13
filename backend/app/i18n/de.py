@@ -1,6 +1,6 @@
 """German texts for the English texts in the code (S9.2).
 
-Key: the English text as written in the code, with an f-string's {expressions} as
+Key: the English text as written in the code, with an f-string's {
 placeholders (see app/i18n/extract.py). Value: the German text with the same
 placeholders; a placeholder may be left out (e.g. an English plural ending).
 A placeholder containing "_names(" holds a list of sources ("VIES and the BMF list").
@@ -9,6 +9,8 @@ python -m app.i18n.extract lists every text the table must have.
 """
 
 GERMAN: dict[str, str] = {
+    "Check database readiness": "Datenbankbereitschaft pr?fen",
+    "Get source monitoring status": "Status der Datenquellen?berwachung abrufen",
     # ---------------------------------------------------------------- check results
     "The source could not be checked. The result was not confirmed. Please try again later.": "Die Quelle konnte nicht geprüft werden. Das Ergebnis wurde nicht bestätigt. Bitte versuchen Sie es später erneut.",
     "The BMF list has not been imported yet, so the partner could not be checked. The result was not confirmed.": "Die BMF-Liste wurde noch nicht importiert, daher konnte der Partner nicht geprüft werden. Das Ergebnis wurde nicht bestätigt.",
