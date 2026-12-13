@@ -111,3 +111,33 @@ def test_real_check_warns_about_bmf_listed_person(
         and warning["status"] == "needs_review"
         for warning in warnings
     )
+
+
+def test_firmenbuch_title_and_reordered_name():
+    result = match_persons(
+        [person("Mag. Péter Novák", "Director", "FIRMENBUCH")],
+        [bmf_entry("NOVÁK Péter")],
+    )
+    assert len(result) == 1
+    assert result[0]["person"] == "Mag. Péter Novák"
+
+
+def test_no_partial_or_corporate_person_match():
+    assert match_persons([person("Mag. Péter Novák")], [bmf_entry("NOVÁK")]) == []
+    assert (
+        match_persons(
+            [person("Mag. Péter Novák")], [bmf_entry("NOVÁK Péter", birth_date=None)]
+        )
+        == []
+    )
+
+
+def test_warning_includes_bmf_entry_details():
+    entry = bmf_entry("NOVÁK Péter")
+    entry.update(address="Wien", decision_final_on=date(2025, 5, 9))
+    result = match_persons([person("Dr. Péter Novák")], [entry])
+    assert result[0]["fake_company"] == {
+        "name": "NOVÁK Péter",
+        "address": "Wien",
+        "decision_date": "2025-05-09",
+    }

@@ -182,7 +182,7 @@ class RunRead(BaseModel):
 
     # Held / missing / unknown for each of them, from the GISA result.
     required_licences: list[RequiredLicence] = []
-    person_warnings: list[dict[str, str]] = []
+    person_warnings: list[dict[str, Any]] = []
     # Financial risk indicator with its figures and statement year (S8.2); null while
     # running, for older runs and when no financial source is set up. Information
     # only: it never changes the overall result.
@@ -232,12 +232,12 @@ class RunRead(BaseModel):
         )
 
 
-def _person_warnings(results: list[CheckResult], db: Session) -> list[dict[str, str]]:
+def _person_warnings(results: list[CheckResult], db: Session) -> list[dict[str, Any]]:
     """Retained for focused matching tests; final results use saved evidence."""
     return warnings_for_results(results, db)
 
 
-def _saved_person_warnings(run: CheckRun, db: Session) -> list[dict[str, str]]:
+def _saved_person_warnings(run: CheckRun, db: Session) -> list[dict[str, Any]]:
     """Use the immutable snapshot, not today's changing BMF list."""
     if run.status == RUNNING:
         return []

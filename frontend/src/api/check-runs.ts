@@ -47,6 +47,7 @@ export type CheckRun = {
   source: string
   status: string
   reason: string
+  fake_company?: { name: string; address: string; decision_date: string }
 }[]
   started_at: string
   finished_at: string | null

@@ -97,7 +97,7 @@ TEXTS = {
         "list_version": "Listenstand",
         "explanation": "Erläuterung (Englisch)",
         "required": "Erforderliche Gewerbeberechtigungen",
-        "person_warnings": "Moegliche Personenuebereinstimmungen - Pruefung erforderlich",
+        "person_warnings": "Mögliche Personenübereinstimmungen – Prüfung erforderlich",
         "financial": "Finanzieller Risikoindikator",
         "financial_info": ("Nur zur Information. Er ändert das Gesamtergebnis nicht."),
         "indicator": "Indikator",
@@ -391,10 +391,24 @@ def render_report(
                 0,
                 5,
                 f"{warning['person']} - {warning['role']} - {warning['source']} "
-                f"({warning['status']}): {warning['reason']}",
+                f"({('Prüfung erforderlich' if language == 'de' else 'Needs review') if warning['status'] == 'needs_review' else warning['status']}): "
+                f"{('Möglicher BMF-Namensabgleich. Identität nicht bestätigt.' if language == 'de' and warning['reason'] == 'Possible BMF name match. Identity not confirmed.' else warning['reason'])}",
                 new_x="LMARGIN",
                 new_y="NEXT",
             )
+            company = warning.get("fake_company") or {}
+            for k, label in (
+                ("name", "BMF-Eintrag" if language == "de" else "BMF entry"),
+                ("address", "Adresse" if language == "de" else "Address"),
+                (
+                    "decision_date",
+                    "Bescheiddatum" if language == "de" else "Decision date",
+                ),
+            ):
+                if company.get(k):
+                    pdf.multi_cell(
+                        0, 5, f"{label}: {company[k]}", new_x="LMARGIN", new_y="NEXT"
+                    )
             pdf.ln(1)
 
     required = content.get("required_licences") or []

@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { HistoryIcon, LockIcon, SearchCheckIcon } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router";
 
@@ -247,9 +247,17 @@ export function CheckResultPage() {
                   <p className="text-sm">
                     {warning.role}{" - "}{warning.source}
                   </p>
-                  <p className="text-sm text-amber-800">
+                  <p className="text-sm text-amber-800 dark:text-amber-300">
                     {t("checkPage.personWarnings.needsReview")}
                   </p>
+                  <p className="text-sm">{warning.reason}</p>
+                  {warning.fake_company && (
+                    <div className="mt-2 text-sm">
+                      <p>{warning.fake_company.name}</p>
+                      <p>{warning.fake_company.address}</p>
+                      <p>{warning.fake_company.decision_date}</p>
+                    </div>
+                  )}
                 </div>
               ))}
             </section>

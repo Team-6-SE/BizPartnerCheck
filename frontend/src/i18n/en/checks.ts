@@ -27,6 +27,9 @@ export const checkPage = {
   eachCheck: 'Result of each check',
   waitingFor: 'Waiting for {{source}}…',
   personWarnings: {
+    bmfEntry: 'BMF entry',
+    address: 'Address',
+    decisionDate: 'Decision date',
   title: 'Person warnings',
   needsReview: 'Possible match — please review',
 },

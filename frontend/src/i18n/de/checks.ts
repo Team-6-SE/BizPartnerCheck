@@ -31,6 +31,9 @@ export const checkPage: Messages<typeof en.checkPage> = {
   eachCheck: 'Ergebnis jeder Prüfung',
   waitingFor: 'Warten auf {{source}}…',
   personWarnings: {
+    bmfEntry: 'BMF-Eintrag',
+    address: 'Adresse',
+    decisionDate: 'Bescheiddatum',
   title: 'Warnungen zu Personen',
   needsReview: 'Mögliche Übereinstimmung – bitte überprüfen',
 },
