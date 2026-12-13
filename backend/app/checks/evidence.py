@@ -15,6 +15,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.checks.person_warning import warnings_for_results
 from app.checks.licences import compare_run
 from app.checks.overall import (
     DISCLAIMER,
@@ -82,6 +83,9 @@ def run_data(db: Session, run_id: uuid.UUID) -> dict[str, Any]:
     # Only when chosen (S4.7), so records of runs without them stay as they were.
     if run.required_trades:
         data["required_trades"] = list(run.required_trades)
+    # Only when a financial source is set up (S8.2), for the same reason.
+    if run.financial_indicator is not None:
+        data["financial_indicator"] = run.financial_indicator
     return data
 
 
@@ -142,6 +146,9 @@ def record_evidence(
     if required:
         # What the screen showed (S4.7). Not compared by verify: the catalogue can change.
         content["required_licences"] = [r.model_dump() for r in required]
+    results = db.scalars(select(CheckResult).where(CheckResult.run_id == run.id)).all()
+    content["person_warnings"] = warnings_for_results(results, db)
+
     # Stored as text, not JSONB: the hash is over exactly these characters.
     record.content = canonical_json(content)
     record.content_hash = compute_hash(record.content)

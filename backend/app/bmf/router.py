@@ -82,7 +82,6 @@ def bmf_status(db: DbSession, _admin: PlatformAdmin) -> BmfStatusRead:
 @router.post(
     "/import",
     response_model=BmfStatusRead,
-    responses={409: {"description": "An import is already running"}},
 )
 def start_bmf_import(
     db: DbSession,

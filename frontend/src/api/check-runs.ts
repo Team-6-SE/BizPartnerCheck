@@ -41,6 +41,14 @@ export type CheckRun = {
   status: CheckRunStatus
   /** Every source of the run, e.g. ["VIES", "BMF", "HFU"]; without a result it is still waiting. */
   sources: string[]
+  person_warnings?: {
+  person: string
+  role: string
+  source: string
+  status: string
+  reason: string
+  fake_company?: { name: string; address: string; decision_date: string }
+}[]
   started_at: string
   finished_at: string | null
   /** Who started the run, by name at that time; null for older runs. */
@@ -56,6 +64,43 @@ export type CheckRun = {
   required_trades?: string[]
   /** Held / missing / unknown for each required trade, from the GISA result. */
   required_licences?: RequiredLicence[]
+  /**
+   * Financial risk indicator with its figures and statement year (S8.2); null while running,
+   * for older runs and when the server has no financial source. Never changes `overall`.
+   */
+  financial_indicator?: FinancialIndicator | null
+}
+
+/** RISK: a rule applies. NO_SIGNS: none applies. NO_DATA: no statement, never "low risk". */
+export type FinancialState = 'RISK' | 'NO_SIGNS' | 'NO_DATA'
+
+export type FinancialSignalCode = 'NEGATIVE_EQUITY' | 'LOW_EQUITY_RATIO' | 'LATE_FILING' | 'MISSING_FILING'
+
+/** The financial risk indicator of a run (backend docs/financial-risk.md). */
+export type FinancialIndicator = {
+  state: FinancialState
+  no_data_reason: 'no_statement' | 'no_register_number' | 'not_austrian' | 'source_failed' | null
+  /** One or two sentences, in the language of the request. */
+  explanation: string
+  /** The latest statement; null when there is none. */
+  statement: {
+    fiscal_year: number
+    /** ISO dates, e.g. "2025-12-31". */
+    balance_sheet_date: string
+    filed_at: string | null
+    filing_due_on: string
+    currency: string
+    equity: number
+    total_assets: number
+    /** One decimal; null when total assets are not above zero. */
+    equity_ratio_percent: number | null
+  } | null
+  signals: { code: FinancialSignalCode; explanation: string }[]
+  thresholds: { equity_ratio_min_percent: number; filing_deadline_months: number }
+  source: string
+  /** True: sample figures, not real data. */
+  fake: boolean
+  retrieved_at: string
 }
 
 /** One required trade compared with the partner's GISA licences (S4.7). */

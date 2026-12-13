@@ -247,4 +247,18 @@ GERMAN: dict[str, str] = {
     "Role {', '.join(d.get('roles') or ['?'])} taken from {who}{by}": "Rolle {', '.join(d.get('roles') or ['?'])} von {who} entzogen{by}",
     "User {who} changed (account disabled){by}": "Benutzer {who} geändert (Konto deaktiviert){by}",
     "Security log exported ({len(rows)} {'entry' if len(rows) == 1 else 'entries'})": "Sicherheitsprotokoll exportiert ({len(rows)} Einträge)",
+    # Financial risk indicator (S8.2)
+    "The {year} statement shows no sign of financial risk under the configured rules.": "Der Jahresabschluss {year} zeigt nach den eingestellten Regeln keine Hinweise auf ein finanzielles Risiko.",
+    "Equity is negative ({amount} in {year}).": "Das Eigenkapital ist negativ ({amount} im Jahr {year}).",
+    "The equity ratio is {percent} % in {year}, below {minimum} %.": "Die Eigenkapitalquote liegt {year} bei {percent} %, unter {minimum} %.",
+    "The {year} statement was filed on {filed}, after its deadline of {due}.": "Der Jahresabschluss {year} wurde am {filed} eingereicht, nach Ablauf der Frist am {due}.",
+    "No statement after {year} was found, although the next one was due by {due}.": "Nach {year} wurde kein Jahresabschluss gefunden, obwohl der nächste bis {due} fällig war.",
+    "No financial statement was found for this partner. This is not a sign of low risk: the financial situation is unknown.": "Für diesen Partner wurde kein Jahresabschluss gefunden. Das ist kein Zeichen für geringes Risiko: Die finanzielle Lage ist unbekannt.",
+    "The partner has no company register number, so no financial statement could be looked up. The financial situation is unknown.": "Der Partner hat keine Firmenbuchnummer, daher konnte kein Jahresabschluss abgefragt werden. Die finanzielle Lage ist unbekannt.",
+    "Financial statements are only looked up for Austrian companies. The financial situation is unknown.": "Jahresabschlüsse werden nur für österreichische Unternehmen abgefragt. Die finanzielle Lage ist unbekannt.",
+    "The financial statement could not be read. The financial situation is unknown. Please check again later.": "Der Jahresabschluss konnte nicht gelesen werden. Die finanzielle Lage ist unbekannt. Bitte prüfen Sie später erneut.",
+    "{RATIO_ENV} must be between 0 and 100.": "{RATIO_ENV} muss zwischen 0 und 100 liegen.",
+    "{DEADLINE_ENV} must be between 1 and 36.": "{DEADLINE_ENV} muss zwischen 1 und 36 liegen.",
+    "{RATIO_ENV}={ratio} is not a number, e.g. 8 or 7.5.": "{RATIO_ENV}={ratio} ist keine Zahl, z. B. 8 oder 7.5.",
+    "{DEADLINE_ENV}={months} is not a whole number of months.": "{DEADLINE_ENV}={months} ist keine ganze Zahl von Monaten.",
 }

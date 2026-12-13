@@ -94,11 +94,6 @@ def get_organization(
 @router.put(
     "",
     response_model=OrganizationRead,
-    responses={
-        403: {"description": "Not an organisation admin"},
-        409: {"description": "Another organisation already uses this VAT number"},
-        422: {"description": "The VAT number does not have a valid format"},
-    },
 )
 def update_organization(
     body: OrganizationUpdate,
@@ -187,11 +182,6 @@ class DeletedRead(BaseModel):
 @router.post(
     "/delete",
     response_model=DeletedRead,
-    responses={
-        403: {"description": "Not an organisation admin"},
-        409: {"description": "Checks are still running"},
-        422: {"description": "The typed name does not match"},
-    },
 )
 def delete_organization(
     body: DeleteConfirmation,

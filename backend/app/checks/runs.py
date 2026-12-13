@@ -22,6 +22,7 @@ import os
 import uuid
 from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -152,8 +153,12 @@ def finish_run(
     results: Iterable[SourceResult],
     *,
     now: datetime | None = None,
+    financial_indicator: dict[str, Any] | None = None,
 ) -> CheckRun:
     """Store the answers not stored yet and the run's final status in one transaction.
+
+    financial_indicator (S8.2) is stored with the run and its evidence record; None
+    when no financial source is set up.
 
     Answers already stored by record_result are kept as they are; answers for sources
     that are not part of the run are ignored; sources without an answer make the run
@@ -173,6 +178,8 @@ def finish_run(
                 statuses[result.source] = result.status.value
         run.status = _status_of(run.sources, statuses)
         run.finished_at = now or datetime.now(UTC)
+        if financial_indicator is not None:
+            run.financial_indicator = financial_indicator
         # Evidence record in the same transaction (S6.1)
         record_evidence(db, run, now=run.finished_at)
         db.commit()

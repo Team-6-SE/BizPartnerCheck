@@ -21,6 +21,17 @@ Customers install a tag, never a branch ([installation guide](docs/installation-
 
 ---
 
+## [Unreleased]
+
+### API for ERP software
+
+- API documentation (SCRUM-63): the OpenAPI 3.1 document is published without sign-in at
+  `/api/v1/openapi.json`, with the interactive documentation at `/api/v1/docs` (before:
+  `/openapi.json` and `/docs`, which the staging proxy did not reach). Every endpoint has a
+  description, request and answer examples and its error codes.
+- [Developer guide](docs/developer-guide.md), [versioning policy](docs/api-versioning.md) and an
+  [example client](backend/examples/check_client.py) in Python.
+
 ## [1.0.0] – Release 1.0
 
 First release for customers. Date: the day the `v1.0.0` tag is set.

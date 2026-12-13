@@ -65,6 +65,7 @@ def _summary(db: Session, org: Organization, user_count: int) -> OrganizationSum
 def list_organizations(
     _admin: PlatformAdmin, db: DbSession, directory: Directory
 ) -> list[OrganizationSummary]:
+    """All organisations with status, user count and check count (platform admins)."""
     orgs = db.scalars(
         select(Organization).order_by(Organization.created_at, Organization.id)
     ).all()
@@ -80,6 +81,7 @@ def change_organization_status(
     db: DbSession,
     directory: Directory,
 ) -> OrganizationSummary:
+    """Suspend or reactivate an organisation. Suspended organisations cannot start checks."""
     org = _get_organization(db, organization_id)
     new_status = "suspended" if body.suspended else "active"
     if org.status != new_status:
@@ -118,6 +120,7 @@ def delete_organization(
 ) -> dict[str, str]:
     # Fail closed: delete only suspended organisations with no Keycloak members.
     # This avoids orphaning user accounts in the identity provider.
+    """Delete a suspended organisation that has no users, API tokens or running checks."""
     org = db.scalar(
         select(Organization).where(Organization.id == organization_id).with_for_update()
     )

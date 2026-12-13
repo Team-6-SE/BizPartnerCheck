@@ -5,6 +5,11 @@ time and stores all answers with finish_run(). A source that has not answered wh
 run's time limit is over gets an ERROR result ("did not answer in time"), so a run is
 always complete or incomplete after at most CHECK_RUN_DEADLINE_SECONDS (default 30).
 
+When a financial statement source is set up (FINANCIALS_SOURCE), the partner's latest
+statement is looked up at the same time and the financial risk indicator (S8.2) is
+stored with the run. It is not a source of the run and never changes its status or
+overall result; if it is not there in time it is stored as "no data".
+
 The Celery worker (app/checks/tasks.py) calls it for runs from the queue; without a
 queue the API calls it itself after the response (app/checks/queue.py).
 """
@@ -18,6 +23,7 @@ from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from contextlib import AbstractContextManager
 from dataclasses import replace
 from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -31,6 +37,13 @@ from app.adapters.base import (
     SourceResult,
 )
 from app.checks.overall import source_name
+from app.financials.indicator import (
+    InvalidThresholds,
+    Thresholds,
+    evaluate,
+    financial_indicator,
+)
+from app.financials.source import FinancialStatementSource, get_financial_source
 from app.checks.runs import RUNNING, finish_run, record_result
 from app.db.models import CheckResult, CheckRun, Organization, Partner
 from app.db.session import SessionLocal
@@ -96,6 +109,9 @@ def execute_run(
     session_factory: SessionFactory,
     *,
     deadline: float | None = None,
+    financial_source: Callable[
+        [], FinancialStatementSource | None
+    ] = get_financial_source,
 ) -> None:
     """Ask every source of the run and store the results. Never raises.
 
@@ -117,23 +133,78 @@ def execute_run(
                 if run is not None:
                     record_result(db, run, result)
 
+        seconds = run_deadline() if deadline is None else deadline
+        ends = time.monotonic() + seconds
+        financials = _start_financials(subject, financial_source)
         results = ask_all(
             subject,
             [_adapter_or_none(adapters, source) for source in sources],
             sources,
-            run_deadline() if deadline is None else deadline,
+            seconds,
             on_result=store,
         )
+        indicator = _financial_result(financials, ends)
         with session_factory() as db:
             run = db.get(CheckRun, run_id)
             if run is not None and run.status == RUNNING:
-                finish_run(db, run, results)
+                finish_run(db, run, results, financial_indicator=indicator)
     except ValueError as exc:
         # The run was closed meanwhile (e.g. as interrupted); its result stays.
         logger.info("check run %s not finished: %s", run_id, exc)
     except Exception:
         # The run stays "running"; crash safety (T5.1.5) marks it incomplete later.
         logger.exception("check run %s failed", run_id)
+
+
+FinancialLookup = tuple[FinancialStatementSource, Future[dict[str, Any]]]
+
+
+def _start_financials(
+    subject: CheckSubject,
+    financial_source: Callable[[], FinancialStatementSource | None],
+) -> FinancialLookup | None:
+    """Start looking up the financial statement (S8.2) next to the sources."""
+    try:
+        source = financial_source()
+    except Exception:
+        logger.exception("financial statement source could not be set up")
+        return None
+    if source is None:
+        return None
+    pool = ThreadPoolExecutor(max_workers=1)
+    future = pool.submit(
+        lambda: financial_indicator(
+            source,
+            vat_number=subject.vat_number,
+            register_number=subject.register_number,
+        ).model_dump(mode="json")
+    )
+    # Nobody waits for a late lookup after the deadline.
+    pool.shutdown(wait=False)
+    return source, future
+
+
+def _financial_result(lookup: FinancialLookup | None, ends: float) -> dict | None:
+    """The stored indicator; "no data" when the lookup failed or was too late."""
+    if lookup is None:
+        return None
+    source, future = lookup
+    try:
+        return future.result(timeout=max(ends - time.monotonic(), 0))
+    except Exception:
+        logger.exception("financial risk indicator not ready")
+    try:
+        thresholds = Thresholds.from_env()
+    except InvalidThresholds:
+        thresholds = Thresholds()
+    return evaluate(
+        None,
+        thresholds,
+        source=source.name,
+        fake=source.fake,
+        retrieved_at=datetime.now(UTC),
+        no_data_reason="source_failed",
+    ).model_dump(mode="json")
 
 
 def ask_all(

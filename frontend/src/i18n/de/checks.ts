@@ -30,6 +30,35 @@ export const checkPage: Messages<typeof en.checkPage> = {
     'Die Quellen werden noch abgefragt. Das Gesamtergebnis erscheint, sobald jede Quelle geantwortet hat.',
   eachCheck: 'Ergebnis jeder Prüfung',
   waitingFor: 'Warten auf {{source}}…',
+  personWarnings: {
+    bmfEntry: 'BMF-Eintrag',
+    address: 'Adresse',
+    decisionDate: 'Bescheiddatum',
+    title: 'Warnungen zu Personen',
+    reason: 'Mögliche Namensübereinstimmung mit der BMF-Liste. Identität nicht bestätigt.',
+    needsReview: 'Mögliche Übereinstimmung – bitte überprüfen',
+  },
+}
+
+export const financialIndicator: Messages<typeof en.financialIndicator> = {
+  title: 'Finanzieller Risikoindikator',
+  info: 'Nur zur Information. Er ändert das Gesamtergebnis nicht.',
+  state: {
+    RISK: 'Hinweise auf finanzielles Risiko',
+    NO_SIGNS: 'Keine Hinweise auf finanzielles Risiko',
+    NO_DATA: 'Keine Daten',
+  },
+  statementYear: 'Jahresabschluss',
+  balanceSheetDate: 'Bilanzstichtag',
+  filedAt: 'Eingereicht am',
+  filingDue: 'Einreichfrist',
+  notKnown: 'Nicht bekannt',
+  equity: 'Eigenkapital',
+  totalAssets: 'Bilanzsumme',
+  equityRatio: 'Eigenkapitalquote',
+  thresholds: 'Regeln: Eigenkapitalquote mindestens {{ratio}}, Einreichung binnen {{months}} Monaten.',
+  source: 'Datenquelle',
+  sampleData: 'Beispieldaten, keine echten Zahlen',
 }
 
 export const requiredLicences: Messages<typeof en.requiredLicences> = {

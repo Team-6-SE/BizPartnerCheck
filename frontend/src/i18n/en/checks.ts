@@ -26,6 +26,14 @@ export const checkPage = {
   stillAsking: 'The sources are still being asked. The overall result appears when every source has answered.',
   eachCheck: 'Result of each check',
   waitingFor: 'Waiting for {{source}}…',
+  personWarnings: {
+    bmfEntry: 'BMF entry',
+    address: 'Address',
+    decisionDate: 'Decision date',
+    title: 'Person warnings',
+    reason: 'Possible BMF name match. Identity not confirmed.',
+    needsReview: 'Possible match — please review',
+  },
 }
 
 /** Licences the job needs (S4.7). */
@@ -44,6 +52,28 @@ export const requiredLicences = {
   unknown_one: '{{count}} of {{total}} required licences could not be checked.',
   unknown_other: '{{count}} of {{total}} required licences could not be checked.',
   allHeld: 'The partner holds all {{total}} required licences.',
+}
+
+/** Financial risk indicator (S8.2). */
+export const financialIndicator = {
+  title: 'Financial risk indicator',
+  info: 'Information only. It does not change the overall result.',
+  state: {
+    RISK: 'Signs of financial risk',
+    NO_SIGNS: 'No signs of financial risk',
+    NO_DATA: 'No data',
+  },
+  statementYear: 'Statement year',
+  balanceSheetDate: 'Balance sheet date',
+  filedAt: 'Filed on',
+  filingDue: 'Filing deadline',
+  notKnown: 'Not known',
+  equity: 'Equity',
+  totalAssets: 'Total assets',
+  equityRatio: 'Equity ratio',
+  thresholds: 'Rules: equity ratio at least {{ratio}}, statement filed within {{months}} months.',
+  source: 'Data source',
+  sampleData: 'Sample data, not real figures',
 }
 
 /** Notes and decisions on a check (S6.4). */

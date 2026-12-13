@@ -363,6 +363,11 @@ def _validated_identifiers(body: PartnerCreate) -> tuple[str | None, str | None]
 def create_partner(
     body: PartnerCreate, db: DbSession, organization_id: OrganizationId
 ) -> Partner:
+    """Add a partner by VAT number and/or company register number.
+
+    The numbers are normalised (e.g. "atu 1234 5678" becomes "ATU12345678"). A
+    partner with the same number in the organisation gives 409 duplicate_partner.
+    """
     vat_number, register_number = _validated_identifiers(body)
 
     if vat_number is not None and db.scalar(
@@ -415,7 +420,11 @@ def list_partners(
     sort_by: str = Query(default="created_at"),
     sort_order: str = Query(default="desc", pattern="^(asc|desc)$"),
 ) -> PartnerPage:
+    """Active partners of the organisation, one page at a time.
 
+    `search` finds a part of the company name, VAT number or company register
+    number. Archived partners are listed by GET /partners/archived.
+    """
     allowed_sort_fields = {
         "company_name": Partner.company_name,
         "vat_number": Partner.vat_number,
@@ -576,6 +585,7 @@ def list_archived_partners(
     db: DbSession,
     organization_id: OrganizationId,
 ) -> list[PartnerRead]:
+    """Archived partners of the organisation (their check history is kept)."""
     partners = db.scalars(
         select(Partner)
         .where(
@@ -779,6 +789,7 @@ def archive_partner(
     db: DbSession,
     organization_id: OrganizationId,
 ) -> Partner:
+    """Archive a partner: it leaves the list and cannot be checked; its history stays."""
     partner = db.scalar(
         select(Partner).where(
             Partner.id == partner_id,
@@ -807,6 +818,7 @@ def restore_partner(
     db: DbSession,
     organization_id: OrganizationId,
 ) -> Partner:
+    """Bring an archived partner back to the list of active partners."""
     partner = db.scalar(
         select(Partner).where(
             Partner.id == partner_id,
@@ -832,10 +844,6 @@ def restore_partner(
     "/{partner_id}/checks/vies",
     response_model=CheckRead,
     status_code=status.HTTP_201_CREATED,
-    responses={
-        404: {"description": "Partner not found"},
-        409: {"description": "Partner has no VAT number or is archived"},
-    },
 )
 def run_vies_check(
     partner_id: uuid.UUID,
@@ -856,10 +864,6 @@ def run_vies_check(
     "/{partner_id}/checks/bmf",
     response_model=CheckRead,
     status_code=status.HTTP_201_CREATED,
-    responses={
-        404: {"description": "Partner not found"},
-        409: {"description": "Partner is archived"},
-    },
 )
 def run_bmf_check(
     partner_id: uuid.UUID,
@@ -882,10 +886,6 @@ def run_bmf_check(
     "/{partner_id}/checks/hfu",
     response_model=CheckRead,
     status_code=status.HTTP_201_CREATED,
-    responses={
-        404: {"description": "Partner not found"},
-        409: {"description": "Partner has no VAT number"},
-    },
 )
 def run_hfu_check(
     partner_id: uuid.UUID,
@@ -907,10 +907,6 @@ def run_hfu_check(
     "/{partner_id}/checks/firmenbuch",
     response_model=CheckRead,
     status_code=status.HTTP_201_CREATED,
-    responses={
-        404: {"description": "Partner not found"},
-        409: {"description": "Partner has no company register number or is archived"},
-    },
 )
 def run_firmenbuch_check(
     partner_id: uuid.UUID,
@@ -939,10 +935,6 @@ def run_firmenbuch_check(
     "/{partner_id}/checks/gisa",
     response_model=CheckRead,
     status_code=status.HTTP_201_CREATED,
-    responses={
-        404: {"description": "Partner not found"},
-        409: {"description": "Partner has no company register number or is archived"},
-    },
 )
 def run_gisa_check(
     partner_id: uuid.UUID,

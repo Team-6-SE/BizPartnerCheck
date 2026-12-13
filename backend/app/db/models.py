@@ -137,6 +137,10 @@ class CheckRun(Base):
     # Trades the job needs, chosen when starting (S4.7), e.g. ["baumeister"]; compared
     # with the GISA licences when the run is read (app/checks/licences.py). NULL: none.
     required_trades: Mapped[list[str] | None] = mapped_column(JSONB)
+    # Financial risk indicator (S8.2, app/financials/indicator.py), stored when the run
+    # finishes with the figures and thresholds it was made with. NULL: no financial
+    # source is set up (FINANCIALS_SOURCE), or the run is older.
+    financial_indicator: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
 
 
 class CheckResult(Base):

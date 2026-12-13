@@ -1,0 +1,53 @@
+{
+  "_comment": "Sample financial statements for the fake source (FINANCIALS_SOURCE=fake). Invented figures in the shape of an Austrian annual statement, keyed by company register number (FN, normalised). Not real data.",
+  "statements": {
+    "123456a": [
+      {
+        "fiscal_year": 2025,
+        "balance_sheet_date": "2025-12-31",
+        "filed_at": "2026-06-20",
+        "currency": "EUR",
+        "equity": 1250000,
+        "total_assets": 4800000
+      },
+      {
+        "fiscal_year": 2024,
+        "balance_sheet_date": "2024-12-31",
+        "filed_at": "2025-07-02",
+        "currency": "EUR",
+        "equity": 1105000,
+        "total_assets": 4410000
+      }
+    ],
+    "234567b": [
+      {
+        "fiscal_year": 2025,
+        "balance_sheet_date": "2025-12-31",
+        "filed_at": "2026-08-28",
+        "currency": "EUR",
+        "equity": -85000,
+        "total_assets": 640000
+      }
+    ],
+    "345678c": [
+      {
+        "fiscal_year": 2025,
+        "balance_sheet_date": "2025-12-31",
+        "filed_at": "2026-11-14",
+        "currency": "EUR",
+        "equity": 52000,
+        "total_assets": 1000000
+      }
+    ],
+    "456789d": [
+      {
+        "fiscal_year": 2023,
+        "balance_sheet_date": "2023-12-31",
+        "filed_at": "2024-07-01",
+        "currency": "EUR",
+        "equity": 310000,
+        "total_assets": 1900000
+      }
+    ]
+  }
+}

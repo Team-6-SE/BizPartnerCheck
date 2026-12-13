@@ -162,7 +162,6 @@ def _as_utc(value: datetime | None) -> datetime | None:
 @router.get(
     "",
     response_model=HistoryPage,
-    responses={422: {"description": "Invalid filter"}},
 )
 def list_history(
     db: DbSession,

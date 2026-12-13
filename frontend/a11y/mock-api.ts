@@ -131,6 +131,26 @@ const RUN: CheckRun = {
   changes: [],
   required_trades: [],
   required_licences: [],
+  financial_indicator: {
+    state: 'RISK',
+    no_data_reason: null,
+    explanation: 'The equity ratio is 5.2 % in 2025, below 8 %.',
+    statement: {
+      fiscal_year: 2025,
+      balance_sheet_date: '2025-12-31',
+      filed_at: '2026-06-20',
+      filing_due_on: '2026-09-30',
+      currency: 'EUR',
+      equity: 52000,
+      total_assets: 1000000,
+      equity_ratio_percent: 5.2,
+    },
+    signals: [{ code: 'LOW_EQUITY_RATIO', explanation: 'The equity ratio is 5.2 % in 2025, below 8 %.' }],
+    thresholds: { equity_ratio_min_percent: 8, filing_deadline_months: 9 },
+    source: 'FAKE',
+    fake: true,
+    retrieved_at: NOW,
+  },
 }
 
 const PARTNERS: PartnerPage = { items: [PARTNER], total: 1, page: 1, page_size: 20, total_pages: 1 }
