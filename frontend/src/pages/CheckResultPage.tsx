@@ -194,8 +194,7 @@ export function CheckResultPage() {
                     {t('checkPage.personWarnings.needsReview')}
                   </p>
                   <p className="text-sm">
-                    {warning.reason === 'Possible BMF name match. Identity not confirmed.'
-                      ? t('checkPage.personWarnings.reason') : warning.reason}
+                    {t('checkPage.personWarnings.reason')}
                   </p>
                   {warning.fake_company && (
                     <div className="mt-2 text-sm space-y-1">
