@@ -21,7 +21,6 @@ export function OrganizationsPage() {
   const [organizations, setOrganizations] = useState<PlatformOrganization[]>([])
   const [monitoring, setMonitoring] = useState<MonitoringResponse | null>(null)
   const [monitoringError, setMonitoringError] = useState('')
-  const isGerman = i18n.language.startsWith('de')
   const refreshMonitoring = useCallback(async () => {
     try {
       setMonitoring(await getSourceHealth())
@@ -95,7 +94,6 @@ export function OrganizationsPage() {
       setBusy(null)
     }
   }
-   const sourceAlertText = isGerman ? 'Warnung: Datenquelle prüfen' : 'Warning: source requires attention'
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -108,22 +106,22 @@ export function OrganizationsPage() {
         {message && <Alert role="status"><AlertDescription>{message}</AlertDescription></Alert>}
         <Card>
           <CardHeader>
-            <CardTitle>{isGerman ? 'Datenquellen-Status' : 'Data source health'}</CardTitle>
-            <CardDescription>{isGerman ? 'Letzte Prüfungen und Datenalter' : 'Recent checks and data freshness'}</CardDescription>
+            <CardTitle>{t('organizations.monitoringTitle')}</CardTitle>
+            <CardDescription>{t('organizations.monitoringDescription')}</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3">
-            <Button variant="outline" className="w-fit" onClick={() => void refreshMonitoring()}>{isGerman ? 'Status aktualisieren' : 'Refresh status'}</Button>
+            <Button variant="outline" className="w-fit" onClick={() => void refreshMonitoring()}>{t('organizations.monitoringRefresh')}</Button>
             {monitoringError && <Alert variant="destructive"><AlertDescription>{monitoringError}</AlertDescription></Alert>}
-            {!monitoring && !monitoringError && <p>{isGerman ? 'Laden...' : 'Loading...'}</p>}
+            {!monitoring && !monitoringError && <p>{t('organizations.monitoringLoading')}</p>}
             {monitoring?.sources.map((source) => (
               <div key={source.source} className="rounded-lg border p-3">
-                <div className="font-medium">{source.source} — {source.status.toUpperCase()}</div>
+                <div className="font-medium">{source.source} — {t(`organizations.monitoringStatuses.${source.status}`)}</div>
                 <div className="text-sm text-muted-foreground">
-                  {isGerman ? 'Letzter Erfolg' : 'Last success'}: {source.last_success ? format.date(source.last_success) : '—'} ·
-                  {isGerman ? ' Letzter Fehler' : ' Last error'}: {source.last_error ? format.date(source.last_error) : '—'}
+                {t('organizations.monitoringLastSuccess')}: {source.last_success ? format.dateTime(source.last_success) : '–'}
+                {t('organizations.monitoringLastError')}: {source.last_error ? format.dateTime(source.last_error) : '–'}
                 </div>
-                {source.data_age_hours !== null && <div className="text-sm">{isGerman ? 'Datenalter' : 'Data age'}: {source.data_age_hours}{'h'}</div>}
-                {source.alert && <p role="alert" className="text-sm font-semibold">{sourceAlertText}</p>}
+                {source.data_age_hours !== null && <div className="text-sm">{t('organizations.monitoringDataAge')}: {source.data_age_hours}{'h'}</div>}
+                {source.alert && <p role="alert" className="text-sm font-semibold">{t('organizations.monitoringAlert')}</p>}
               </div>
             ))}
           </CardContent>

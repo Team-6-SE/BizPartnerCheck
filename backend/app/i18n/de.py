@@ -9,8 +9,8 @@ python -m app.i18n.extract lists every text the table must have.
 """
 
 GERMAN: dict[str, str] = {
-    "Check database readiness": "Datenbankbereitschaft pr?fen",
-    "Get source monitoring status": "Status der Datenquellen?berwachung abrufen",
+    "Check database readiness": "Datenbankbereitschaft prüfen",
+    "Get source monitoring status": "Status der Datenquellenüberwachung abrufen",
     # ---------------------------------------------------------------- check results
     "The source could not be checked. The result was not confirmed. Please try again later.": "Die Quelle konnte nicht geprüft werden. Das Ergebnis wurde nicht bestätigt. Bitte versuchen Sie es später erneut.",
     "The BMF list has not been imported yet, so the partner could not be checked. The result was not confirmed.": "Die BMF-Liste wurde noch nicht importiert, daher konnte der Partner nicht geprüft werden. Das Ergebnis wurde nicht bestätigt.",

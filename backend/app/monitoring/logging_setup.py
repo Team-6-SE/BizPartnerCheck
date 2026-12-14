@@ -28,6 +28,10 @@ class JsonFormatter(logging.Formatter):
                 or correlation_context.get(),
             }
         )
+        if record.exc_info:
+            data["exception"] = self.formatException(record.exc_info)
+        if record.stack_info:
+            data["stack"] = self.formatStack(record.stack_info)
         return json.dumps(data, ensure_ascii=False)
 
 

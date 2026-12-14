@@ -1,4 +1,3 @@
-from fastapi import HTTPException
 import contextlib
 import json
 import logging
@@ -35,7 +34,7 @@ from app.checks.history import router as history_router
 from app.checks.licences import router as trades_router
 from app.checks.notes import router as notes_router
 from app.db.session import SessionLocal
-from app.errors import error_body
+from app.errors import api_error, error_body
 from app.i18n import (
     language_from_header,
     reset_language,
@@ -299,8 +298,9 @@ def ready() -> dict[str, str]:
         with SessionLocal() as db:
             db.execute(text("SELECT 1"))
     except SQLAlchemyError as exc:
-        raise HTTPException(
-            status_code=503,
-            detail="Database unavailable",
+            raise api_error(
+            503,
+            "database_unavailable",
+            "The database is not available. Please try again in a moment.",
         ) from exc
     return {"status": "ready"}

@@ -100,6 +100,20 @@ export const tokens: Messages<typeof en.tokens> = {
 }
 
 export const organizations: Messages<typeof en.organizations> = {
+    monitoringTitle: 'Datenquellen-Status',
+  monitoringDescription: 'Letzte Prüfungen und Datenalter',
+  monitoringRefresh: 'Status aktualisieren',
+  monitoringLoading: 'Wird geladen...',
+  monitoringLastSuccess: 'Letzter Erfolg',
+  monitoringLastError: 'Letzter Fehler',
+  monitoringDataAge: 'Datenalter',
+  monitoringAlert: 'Warnung: Datenquelle prüfen',
+  monitoringStatuses: {
+    healthy: 'Gesund',
+    degraded: 'Beeinträchtigt',
+    stale: 'Veraltet',
+    unknown: 'Unbekannt',
+  },
   title: 'Organisationen',
   description: 'Kundenabonnements verwalten. Nur Plattform-Administratoren haben Zugriff auf diese Seite.',
   adminsOnly: 'Nur Plattform-Administratoren können Organisationen verwalten.',

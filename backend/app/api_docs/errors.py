@@ -359,5 +359,5 @@ ENDPOINT_ERRORS: dict[tuple[str, str], dict[int, tuple[str, ...]]] = {
         503: ("registration_unavailable",),
     },
     ("GET", "/health"): {},
-    ("GET", "/ready"): {},
+    ("GET", "/ready"): {503: ("database_unavailable",)},
 }
