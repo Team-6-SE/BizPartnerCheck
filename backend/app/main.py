@@ -298,7 +298,7 @@ def ready() -> dict[str, str]:
         with SessionLocal() as db:
             db.execute(text("SELECT 1"))
     except SQLAlchemyError as exc:
-            raise api_error(
+        raise api_error(
             503,
             "database_unavailable",
             "The database is not available. Please try again in a moment.",
