@@ -33,14 +33,29 @@ _PLACEHOLDER = re.compile(r"\{[^{}]*\}")
 
 # Optional pieces that sit right next to other values ("on the HFU list{as_of} {how}"):
 # with a fixed shape, the match cannot split the sentence in the wrong place.
+# Values with a known form get one too. Without it a lazy value can stay empty or take
+# the next sentence, and the German text loses words:
+#   "under {fn}{as_of}{details}."        the FN would end up in the details
+#   "{names} {verb} not apply to ..."     {verb} would take the sentence before it
+#   "Compared: {fields}."                 the list would take the BMF warning after it
 _SHAPES = {
     "{as_of}": r"((?: as of \d{1,2} [A-Z][a-z]{2} \d{4})?)",
-    "{who}": r"((?: \(.+?\))?)",
+    "{named}": r"((?: \(.+?\))?)",
+    "{by_keycloak_admin}": r"((?: by a Keycloak administrator)?)",
     "{note_text}": r"((?: Note from the ÖGK: .*)?)",
     "{since}": r"((?:, published .+?)?)",
     "{more}": r"((?: and \d+ more)?)",
+    "{fn}": r"(FN \S+|this company register number)",
+    "{verb}": r"(does|do|is|are)",
+    "{fields}": r"([^.]*?)",
+    "{f' (details)' if details else ''}": r"((?: \(.+\))?)",
 }
+# Lists of sources or compared details: "VAT number and company name" is translated
+# name by name (_source_list).
+_LISTS = frozenset({"{listed}", "{fields}"})
 _MONTHS = {"Mar": "März", "May": "Mai", "Oct": "Okt", "Dec": "Dez"}
+# A day as the code writes it: "2 Dec 2026".
+_DAY = re.compile(r"(\d{1,2}) ([A-Z][a-z]{2}) (\d{4})")
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-ZÄÖÜ\"(])")
 
 
@@ -92,9 +107,15 @@ class _Template:
 def _tables() -> tuple[dict[str, str], tuple[_Template, ...]]:
     from app.i18n.de import GERMAN
 
-    exact = {en: de for en, de in GERMAN.items() if not _PLACEHOLDER.search(en)}
+    table = dict(GERMAN)
+    # A piece the code adds to a sentence starts with a space (" Warning: the BMF
+    # list is older ..."). Split into sentences it has none, so it is known both ways.
+    for english, german in GERMAN.items():
+        if english.startswith(" ") and english.strip() not in table:
+            table[english.strip()] = german.strip()
+    exact = {en: de for en, de in table.items() if not _PLACEHOLDER.search(en)}
     templates = sorted(
-        (_Template(en, de) for en, de in GERMAN.items() if _PLACEHOLDER.search(en)),
+        (_Template(en, de) for en, de in table.items() if _PLACEHOLDER.search(en)),
         key=lambda template: -template.literal,
     )
     return exact, tuple(templates)
@@ -113,12 +134,16 @@ def translate(text: str, language: Language | None = None, _depth: int = 0) -> s
             continue
         result = template.german
         for name, value in zip(template.names, match.groups(), strict=True):
-            if "_names(" in name or name == "{listed}":
+            if "_names(" in name or name in _LISTS:
                 translated = _source_list(value)
             elif name == "{parsed}":
                 # "Dec 2026" → "Dez 2026"
                 month, _, year = value.partition(" ")
                 translated = f"{_MONTHS.get(month, month)} {year}".strip()
+            elif day := _DAY.fullmatch(value):
+                # "2 Dec 2026" → "2. Dez 2026"
+                number, month, year = day.groups()
+                translated = f"{number}. {_MONTHS.get(month, month)} {year}"
             else:
                 # A text is translated too; a name, number or date stays as it is.
                 translated = translate(value, "de", _depth + 1)

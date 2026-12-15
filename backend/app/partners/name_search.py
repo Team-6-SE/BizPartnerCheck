@@ -304,6 +304,10 @@ _ERROR_MESSAGES = {
     NO_ANSWER_IN_TIME: "The company register did not answer in time. Please try again.",
     NOT_REACHABLE: "The company register could not be reached. Please try again.",
 }
+SEARCH_FAILED_MESSAGE = (
+    "The company register could not answer this search. Please try again or enter "
+    "the company register number yourself."
+)
 
 
 @router.get(
@@ -335,11 +339,7 @@ def search_register(
         raise api_error(
             status.HTTP_503_SERVICE_UNAVAILABLE,
             "register_search_failed",
-            _ERROR_MESSAGES.get(
-                answer.error,
-                "The company register could not answer this search. Please try "
-                "again or enter the company register number yourself.",
-            ),
+            _ERROR_MESSAGES.get(answer.error, SEARCH_FAILED_MESSAGE),
         )
     active = [m for m in answer.matches if m.status == "active"]
     return {

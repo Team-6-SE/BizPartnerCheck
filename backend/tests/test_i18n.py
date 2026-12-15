@@ -1,6 +1,8 @@
 """German and English answers (S9.2, SCRUM-32)."""
 
 import datetime as dt
+import itertools
+import re
 
 import pytest
 from fastapi.testclient import TestClient
@@ -40,7 +42,7 @@ def test_german_texts_keep_the_placeholders_they_need():
     for english, german in GERMAN.items():
         assert german.strip(), english
         # Every German placeholder must exist in English (it could never be filled).
-        for name in __import__("re").findall(r"\{[^{}]*\}", german):
+        for name in re.findall(r"\{[^{}]*\}", german):
             assert name in english, f"{name} in {german!r}"
 
 
@@ -187,7 +189,7 @@ def test_bmf_explanation_with_its_pieces():
     )
     assert translate(text, "de") == (
         "Dieser Partner steht auf der BMF-Liste der Scheinunternehmen: "
-        "Bauer Consulting GmbH, veröffentlicht am 9 Nov 2026, gleiche UID-Nummer."
+        "Bauer Consulting GmbH, veröffentlicht am 9. Nov 2026, gleiche UID-Nummer."
     )
 
 
@@ -203,3 +205,154 @@ def test_validation_message():
         translate("A VAT number has at most 14 characters, e.g. ATU12345678.", "de")
         == "Eine UID-Nummer hat höchstens 14 Zeichen, z. B. ATU12345678."
     )
+
+
+# --- Found in the sprint 4 review: German texts that lost or kept English words --------
+
+
+def test_firmenbuch_registered_with_date_and_details():
+    text = (
+        "Huber Bau GmbH is registered in the Firmenbuch under FN 123456a as of "
+        "2 Dec 2026 (Gesellschaft mit beschränkter Haftung, seat St. Pölten). No "
+        "deletion, insolvency or liquidation is recorded."
+    )
+    assert translate(text, "de") == (
+        "Huber Bau GmbH ist im Firmenbuch unter FN 123456a eingetragen (Stand 2. Dez "
+        "2026) (Gesellschaft mit beschränkter Haftung, Sitz St. Pölten). Es ist keine "
+        "Löschung, Insolvenz oder Liquidation vermerkt."
+    )
+
+
+def test_firmenbuch_registered_with_seat_only():
+    text = (
+        "Huber Bau GmbH is registered in the Firmenbuch under FN 123456a (seat Wien). "
+        "No deletion, insolvency or liquidation is recorded."
+    )
+    assert translate(text, "de") == (
+        "Huber Bau GmbH ist im Firmenbuch unter FN 123456a eingetragen (Sitz Wien). "
+        "Es ist keine Löschung, Insolvenz oder Liquidation vermerkt."
+    )
+
+
+def test_bmf_not_listed_with_compared_details_and_old_list():
+    text = (
+        "This partner is not on the BMF list of fake companies. Compared: VAT number "
+        "and company name. Warning: the BMF list is older than 24 hours (last import "
+        "2 Dec 2026), so the newest entries may be missing."
+    )
+    assert translate(text, "de") == (
+        "Dieser Partner steht nicht auf der BMF-Liste der Scheinunternehmen. "
+        "Verglichen: UID-Nummer und Firmenname. Achtung: Die BMF-Liste ist älter als "
+        "24 Stunden (letzter Import 2. Dez 2026), daher fehlen möglicherweise die "
+        "neuesten Einträge."
+    )
+
+
+def test_bmf_not_listed_without_a_company_name():
+    text = (
+        "This partner is not on the BMF list of fake companies. Compared: VAT number. "
+        "No company name is known yet, so names were not compared (run the VIES check "
+        "first)."
+    )
+    assert translate(text, "de") == (
+        "Dieser Partner steht nicht auf der BMF-Liste der Scheinunternehmen. "
+        "Verglichen: UID-Nummer. Es ist noch kein Firmenname bekannt, daher wurden "
+        "keine Namen verglichen (führen Sie zuerst die VIES-Prüfung aus)."
+    )
+
+
+def test_green_summary_of_a_partner_from_another_eu_country():
+    # S5.4: the register sources do not apply. The German used to keep only "No.".
+    result = overall_result(
+        ["VIES", "BMF", "HFU", "FIRMENBUCH", "GISA"],
+        {
+            "VIES": CheckStatus.OK,
+            "BMF": CheckStatus.OK,
+            "HFU": CheckStatus.NOT_APPLICABLE,
+            "FIRMENBUCH": CheckStatus.NOT_APPLICABLE,
+            "GISA": CheckStatus.NOT_APPLICABLE,
+        },
+    )
+    assert translate(result.summary, "de") == (
+        "Keine Probleme gefunden von: VIES und die BMF-Liste. Für diesen Partner "
+        "nicht anwendbar: die HFU-Liste, das Firmenbuch und GISA."
+    )
+
+
+def test_summary_with_sources_not_set_up():
+    result = overall_result(
+        ["VIES", "BMF", "HFU"],
+        {"VIES": CheckStatus.OK, "BMF": CheckStatus.OK, "HFU": CheckStatus.OK},
+        not_checked=["FIRMENBUCH", "GISA"],
+    )
+    assert translate(result.summary, "de") == (
+        "Keine Probleme gefunden von: VIES, die BMF-Liste und die HFU-Liste. Auf "
+        "diesem Server nicht eingerichtet und daher nicht geprüft: das Firmenbuch und "
+        "GISA."
+    )
+
+
+def test_every_overall_summary_is_fully_german():
+    """Every mix of answers of the five sources: no English left, no source lost."""
+    sources = ["VIES", "BMF", "HFU", "FIRMENBUCH", "GISA"]
+    german_names = ["VIES", "BMF-Liste", "HFU-Liste", "Firmenbuch", "GISA"]
+    states = [
+        CheckStatus.OK,
+        CheckStatus.FINDING,
+        CheckStatus.REVIEW,
+        CheckStatus.ERROR,
+        CheckStatus.NOT_APPLICABLE,
+        None,
+    ]
+    english = re.compile(
+        r"\b(the|and|by|was|were|found|not apply|not set up|could not|checked)\b"
+    )
+    for combination in itertools.product(states, repeat=len(sources)):
+        statuses = {s: st for s, st in zip(sources, combination) if st is not None}
+        not_checked = [] if "GISA" in statuses else ["GISA"]
+        summary = overall_result(sources, statuses, not_checked=not_checked).summary
+        german = translate(summary, "de")
+        assert not english.search(german), (summary, german)
+        for source, name in zip(sources, german_names):
+            if source in summary.upper().replace("THE ", "").replace(" LIST", ""):
+                assert name in german, (summary, german)
+
+
+def test_messages_of_sign_in_and_api_token_errors():
+    assert translate("This API token has been revoked.", "de") == (
+        "Dieser API-Token wurde widerrufen."
+    )
+    assert translate("Your session has expired. Please sign in again.", "de") == (
+        "Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an."
+    )
+
+
+@pytest.mark.parametrize(
+    ("english", "german"),
+    [
+        (
+            "Signed in with password and one-time code",
+            "Mit Passwort und Einmalcode angemeldet",
+        ),
+        (
+            "Sign-in failed: wrong password or one-time code",
+            "Anmeldung fehlgeschlagen: falsches Passwort oder falscher Einmalcode",
+        ),
+        (
+            "anna.huber@firma.at signed out of all sessions",
+            "anna.huber@firma.at von allen Sitzungen abgemeldet",
+        ),
+        (
+            "Role checker given to anna.huber@firma.at by a Keycloak administrator",
+            "Rolle checker an anna.huber@firma.at vergeben durch einen "
+            "Keycloak-Administrator",
+        ),
+        (
+            "Account locked after too many failed sign-ins (permanently)",
+            "Konto nach zu vielen fehlgeschlagenen Anmeldungen dauerhaft gesperrt",
+        ),
+    ],
+)
+def test_security_log_entries(english, german):
+    # The e-mail in front ("{who}") used to be refused by the shape of the HFU name.
+    assert translate(english, "de") == german

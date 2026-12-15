@@ -269,10 +269,10 @@ def _compared(raw: dict[str, Any]) -> str:
         if checked.get(key)
     ]
     if len(parts) > 1:
-        listed = ", ".join(parts[:-1]) + " and " + parts[-1]
+        fields = ", ".join(parts[:-1]) + " and " + parts[-1]
     else:
-        listed = parts[0] if parts else "nothing"
-    text = f"Compared: {listed}."
+        fields = parts[0] if parts else "nothing"
+    text = f"Compared: {fields}."
     if not checked.get("name"):
         text += (
             " No company name is known yet, so names were not compared"

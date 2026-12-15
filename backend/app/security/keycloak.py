@@ -413,7 +413,9 @@ def describe(event: MappedEvent) -> str:
     """One sentence for the log (also used in the CSV export)."""
     d = event.details
     who = event.subject_email or "a user"
-    by = " by a Keycloak administrator" if d.get("keycloak_admin") else ""
+    by_keycloak_admin = (
+        " by a Keycloak administrator" if d.get("keycloak_admin") else ""
+    )
     match event.event_type:
         case EventType.SIGN_IN:
             return (
@@ -428,7 +430,7 @@ def describe(event: MappedEvent) -> str:
             return f"Sign-in failed: {reason}"
         case EventType.SIGN_OUT:
             if d.get("by_admin"):
-                return f"{who} signed out of all sessions{by}"
+                return f"{who} signed out of all sessions{by_keycloak_admin}"
             return "Signed out"
         case EventType.ACCOUNT_LOCKED:
             return "Account locked after too many failed sign-ins" + (
@@ -436,7 +438,7 @@ def describe(event: MappedEvent) -> str:
             )
         case EventType.PASSWORD_CHANGED:
             return (
-                f"Password of {who} set{by}"
+                f"Password of {who} set{by_keycloak_admin}"
                 if d.get("by_admin")
                 else "Password changed"
             )
@@ -449,7 +451,7 @@ def describe(event: MappedEvent) -> str:
                 else "Second factor set up"
             )
         case EventType.MFA_REMOVED if d.get("by_admin"):
-            return f"Sign-in method of {who} removed (e.g. authenticator app){by}"
+            return f"Sign-in method of {who} removed (e.g. authenticator app){by_keycloak_admin}"
         case EventType.MFA_REMOVED:
             return (
                 "Authenticator app removed"
@@ -457,17 +459,17 @@ def describe(event: MappedEvent) -> str:
                 else "Second factor removed"
             )
         case EventType.USER_CREATED:
-            return f"User {who} created{by}"
+            return f"User {who} created{by_keycloak_admin}"
         case EventType.USER_UPDATED:
             if d.get("disabled"):
-                return f"User {who} changed (account disabled){by}"
-            return f"User {who} changed{by}"
+                return f"User {who} changed (account disabled){by_keycloak_admin}"
+            return f"User {who} changed{by_keycloak_admin}"
         case EventType.USER_DELETED:
-            return f"User {who} deleted{by}"
+            return f"User {who} deleted{by_keycloak_admin}"
         case EventType.ROLE_ASSIGNED:
-            return f"Role {', '.join(d.get('roles') or ['?'])} given to {who}{by}"
+            return f"Role {', '.join(d.get('roles') or ['?'])} given to {who}{by_keycloak_admin}"
         case EventType.ROLE_REMOVED:
-            return f"Role {', '.join(d.get('roles') or ['?'])} taken from {who}{by}"
+            return f"Role {', '.join(d.get('roles') or ['?'])} taken from {who}{by_keycloak_admin}"
         case _:
             return event.event_type.value
 

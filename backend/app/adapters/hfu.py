@@ -247,7 +247,7 @@ def describe(status: CheckStatus, raw: dict[str, Any]) -> str:
     result = _result(raw)
     as_of = _day(raw.get("stichtag"))
     name = result.get("auftragnehmerName")
-    who = f" ({name})" if name else ""
+    named = f" ({name})" if name else ""
     note = result.get("hinweis")
     note_text = f" Note from the ÖGK: {note}" if note else ""
 
@@ -258,12 +258,12 @@ def describe(status: CheckStatus, raw: dict[str, Any]) -> str:
             else "as one-person company (EPU)"
         )
         return (
-            f"This partner{who} is on the HFU list{as_of} {how}: no withholding for "
+            f"This partner{named} is on the HFU list{as_of} {how}: no withholding for "
             f"contractor liability (Auftraggeberhaftung) is needed on payments.{note_text}"
         )
     if status == CheckStatus.FINDING:
         return (
-            f"This partner{who} is not on the HFU list{as_of}. A withholding may "
+            f"This partner{named} is not on the HFU list{as_of}. A withholding may "
             "apply to payments: for construction work, the client may have to pay "
             "part of the invoice amount to the Dienstleistungszentrum instead of the "
             "partner (Auftraggeberhaftung). Not being listed is not proof of a "
