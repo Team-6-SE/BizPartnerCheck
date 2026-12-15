@@ -47,6 +47,7 @@ from app.financials.source import FinancialStatementSource, get_financial_source
 from app.checks.runs import RUNNING, finish_run, record_result
 from app.db.models import CheckResult, CheckRun, Organization, Partner
 from app.db.session import SessionLocal
+from app.monitoring.request_log import correlation_context
 from app.partners.vat import COUNTRY_NAMES, is_foreign, vat_country
 
 logger = logging.getLogger(__name__)
@@ -118,6 +119,8 @@ def execute_run(
     Every database step is a short transaction of its own: no connection is held while
     waiting for the sources, and each answer is visible as soon as it is stored.
     """
+    token = correlation_context.set(str(run_id))
+    logger.info("Check run started")
     try:
         with session_factory() as db:
             run = db.get(CheckRun, run_id)
@@ -154,6 +157,8 @@ def execute_run(
     except Exception:
         # The run stays "running"; crash safety (T5.1.5) marks it incomplete later.
         logger.exception("check run %s failed", run_id)
+    finally:
+        correlation_context.reset(token)
 
 
 FinancialLookup = tuple[FinancialStatementSource, Future[dict[str, Any]]]

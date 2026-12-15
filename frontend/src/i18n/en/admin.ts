@@ -94,6 +94,20 @@ export const tokens = {
 }
 
 export const organizations = {
+    monitoringTitle: 'Data source health',
+  monitoringDescription: 'Recent checks and data freshness',
+  monitoringRefresh: 'Refresh status',
+  monitoringLoading: 'Loading...',
+  monitoringLastSuccess: 'Last success',
+  monitoringLastError: 'Last error',
+  monitoringDataAge: 'Data age',
+  monitoringAlert: 'Warning: source requires attention',
+  monitoringStatuses: {
+    healthy: 'Healthy',
+    degraded: 'Degraded',
+    stale: 'Stale',
+    unknown: 'Unknown',
+  },
   title: 'Organizations',
   description: 'Manage customer subscriptions. Only platform administrators can access this page.',
   adminsOnly: 'Only platform administrators can manage organizations.',

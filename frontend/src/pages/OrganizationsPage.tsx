@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useTranslation } from 'react-i18next'
 import i18n from '@/i18n'
 import { useFormat } from '@/i18n/format'
+import { getSourceHealth, type MonitoringResponse } from '@/api/monitoring'
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : i18n.t('common.somethingWrong')
@@ -18,6 +19,15 @@ export function OrganizationsPage() {
   const { t } = useTranslation()
   const format = useFormat()
   const [organizations, setOrganizations] = useState<PlatformOrganization[]>([])
+  const [monitoring, setMonitoring] = useState<MonitoringResponse | null>(null)
+  const [monitoringError, setMonitoringError] = useState('')
+  const refreshMonitoring = useCallback(async () => {
+    try {
+      setMonitoring(await getSourceHealth())
+      setMonitoringError('')
+    } catch (reason) { setMonitoringError(errorMessage(reason)) }
+  }, [])
+  useEffect(() => { if (allowed) void refreshMonitoring() }, [allowed, refreshMonitoring])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState('')
@@ -84,7 +94,6 @@ export function OrganizationsPage() {
       setBusy(null)
     }
   }
-
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -95,6 +104,28 @@ export function OrganizationsPage() {
       {!allowed ? <Card><CardContent className="py-6">{t('organizations.adminsOnly')}</CardContent></Card> : <>
         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
         {message && <Alert role="status"><AlertDescription>{message}</AlertDescription></Alert>}
+        <Card>
+          <CardHeader>
+            <CardTitle>{t('organizations.monitoringTitle')}</CardTitle>
+            <CardDescription>{t('organizations.monitoringDescription')}</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3">
+            <Button variant="outline" className="w-fit" onClick={() => void refreshMonitoring()}>{t('organizations.monitoringRefresh')}</Button>
+            {monitoringError && <Alert variant="destructive"><AlertDescription>{monitoringError}</AlertDescription></Alert>}
+            {!monitoring && !monitoringError && <p>{t('organizations.monitoringLoading')}</p>}
+            {monitoring?.sources.map((source) => (
+              <div key={source.source} className="rounded-lg border p-3">
+                <div className="font-medium">{source.source} — {t(`organizations.monitoringStatuses.${source.status}`)}</div>
+                <div className="text-sm text-muted-foreground">
+                {t('organizations.monitoringLastSuccess')}: {source.last_success ? format.dateTime(source.last_success) : '–'}
+                {t('organizations.monitoringLastError')}: {source.last_error ? format.dateTime(source.last_error) : '–'}
+                </div>
+                {source.data_age_hours !== null && <div className="text-sm">{t('organizations.monitoringDataAge')}: {source.data_age_hours}{'h'}</div>}
+                {source.alert && <p role="alert" className="text-sm font-semibold">{t('organizations.monitoringAlert')}</p>}
+              </div>
+            ))}
+          </CardContent>
+        </Card>
         <Card>
           <CardHeader>
             <CardTitle>{t('organizations.all')}</CardTitle>

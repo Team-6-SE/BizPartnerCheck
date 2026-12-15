@@ -6,6 +6,8 @@ from collections.abc import AsyncIterator
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.exc import OperationalError
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -32,7 +34,7 @@ from app.checks.history import router as history_router
 from app.checks.licences import router as trades_router
 from app.checks.notes import router as notes_router
 from app.db.session import SessionLocal
-from app.errors import error_body
+from app.errors import api_error, error_body
 from app.i18n import (
     language_from_header,
     reset_language,
@@ -41,6 +43,10 @@ from app.i18n import (
     translate_answer,
 )
 from app.organization.data import retention_schedule
+from app.monitoring.router import router as monitoring_router
+from app.monitoring.logging_setup import configure_logging
+from app.monitoring.request_log import request_logging
+from app.monitoring.alerts import source_alert_schedule
 from app.organization.router import router as organization_router
 from app.platform.router import router as platform_admin_router
 from app.partners.name_search import router as register_search_router
@@ -60,6 +66,7 @@ SOURCES = (vies.SOURCE, bmf.SOURCE, hfu.SOURCE, firmenbuch.SOURCE, gisa.SOURCE)
 @contextlib.asynccontextmanager
 async def lifespan(app_: FastAPI) -> AsyncIterator[None]:
     # Stops the start on a wrong {SOURCE}_ADAPTER value instead of failing every check.
+    configure_logging()
     check_adapter_settings(SOURCES)
     # The same for a wrong OVERALL_LEVEL_* value (S5.2).
     Rules.from_env()
@@ -78,7 +85,12 @@ async def lifespan(app_: FastAPI) -> AsyncIterator[None]:
     # Runs left "running" by a stopped process are closed as incomplete (T5.1.5).
     await run_in_threadpool(close_stale_runs_at_startup, SessionLocal)
     # Retention (S6.5): checks older than EVIDENCE_RETENTION_YEARS are deleted daily.
-    async with security_event_sync(app_), bmf_import_schedule(), retention_schedule():
+    async with (
+        security_event_sync(app_),
+        bmf_import_schedule(),
+        retention_schedule(),
+        source_alert_schedule(),
+    ):
         yield
 
 
@@ -117,6 +129,8 @@ app = FastAPI(
 )
 # Error responses and examples for every endpoint (SCRUM-215, app/api_docs).
 install_api_docs(app)
+
+app.middleware("http")(request_logging)
 
 REQUEST_PARTS = {"body", "path", "query", "header", "cookie"}
 API_PREFIX = "/api/v1"
@@ -249,6 +263,7 @@ api.include_router(reports_router, dependencies=[Depends(require_business_role)]
 api.include_router(users_router)
 api.include_router(api_tokens_router)
 api.include_router(platform_admin_router)
+api.include_router(monitoring_router)
 
 
 @api.get("/me", tags=["account"])
@@ -270,3 +285,22 @@ app.include_router(registration_router)
 def health() -> dict[str, str]:
     """`{"status": "ok"}` while the API process runs (for monitoring; no token needed)."""
     return {"status": "ok"}
+
+
+@app.get(
+    "/ready",
+    tags=["system"],
+    summary="Check database readiness",
+    description="Check whether the application can reach and query its database.",
+)
+def ready() -> dict[str, str]:
+    try:
+        with SessionLocal() as db:
+            db.execute(text("SELECT 1"))
+    except SQLAlchemyError as exc:
+        raise api_error(
+            503,
+            "database_unavailable",
+            "The database is not available. Please try again in a moment.",
+        ) from exc
+    return {"status": "ready"}
