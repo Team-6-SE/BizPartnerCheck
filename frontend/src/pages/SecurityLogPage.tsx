@@ -232,6 +232,7 @@ export function SecurityLogPage() {
             <Button
               variant="outline"
               size="sm"
+              nativeButton={false}
               render={<a href={SIGNING_IN_URL} target="_blank" rel="noopener noreferrer" />}
             >
               {t('securityLog.manage')}

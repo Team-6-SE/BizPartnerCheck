@@ -117,8 +117,9 @@ export function OrganizationsPage() {
               <div key={source.source} className="rounded-lg border p-3">
                 <div className="font-medium">{source.source} — {t(`organizations.monitoringStatuses.${source.status}`)}</div>
                 <div className="text-sm text-muted-foreground">
-                {t('organizations.monitoringLastSuccess')}: {source.last_success ? format.dateTime(source.last_success) : '–'}
-                {t('organizations.monitoringLastError')}: {source.last_error ? format.dateTime(source.last_error) : '–'}
+                  {t('organizations.monitoringLastSuccess')}: {source.last_success ? format.dateTime(source.last_success) : '–'}
+                  {' · '}
+                  {t('organizations.monitoringLastError')}: {source.last_error ? format.dateTime(source.last_error) : '–'}
                 </div>
                 {source.data_age_hours !== null && <div className="text-sm">{t('organizations.monitoringDataAge')}: {source.data_age_hours}{'h'}</div>}
                 {source.alert && <p role="alert" className="text-sm font-semibold">{t('organizations.monitoringAlert')}</p>}

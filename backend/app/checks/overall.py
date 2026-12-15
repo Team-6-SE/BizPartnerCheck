@@ -190,12 +190,7 @@ def overall_result(
     left_out = tuple(not_checked)
     summary = _summary(level, reasons, nothing_applied)
     if left_out:
-        verb = "is" if len(left_out) == 1 else "are"
-        names = _start(_names(Reason(s, None, level) for s in left_out))
-        summary += (
-            f" {names} {verb} not set up on this server, so "
-            f"{'it was' if len(left_out) == 1 else 'they were'} not checked."
-        )
+        summary += " " + _not_set_up(Reason(s, None, level) for s in left_out)
     return OverallResult(
         level=level, summary=summary, reasons=reasons, not_checked=left_out
     )
@@ -262,6 +257,16 @@ def _summary(level: Level, reasons: tuple[Reason, ...], nothing_applied: bool) -
             f"{level.value.lower()}."
         )
     return " ".join(sentences)
+
+
+def _not_set_up(reasons: Iterable[Reason]) -> str:
+    """The sentence for sources that apply but are not set up (sources_left_out)."""
+    missing = list(reasons)
+    verb = "is" if len(missing) == 1 else "are"
+    return (
+        f"{_start(_names(missing))} {verb} not set up on this server, so "
+        f"{'it was' if len(missing) == 1 else 'they were'} not checked."
+    )
 
 
 def _green_summary(reasons: tuple[Reason, ...]) -> str:

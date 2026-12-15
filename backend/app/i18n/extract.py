@@ -18,7 +18,16 @@ from pathlib import Path
 APP = Path(__file__).resolve().parent.parent
 _PLACEHOLDERS = re.compile(r"\{[^{}]*\}")
 
-CALLS = {"api_error": 2, "error_body": 1, "_unauthorized": 1, "require_role": 1}
+CALLS = {
+    "api_error": 2,
+    "error_body": 1,
+    "_unauthorized": 1,
+    "require_role": 1,
+    # Messages of exceptions that become an answer: TokenError(code, message) is the
+    # 401 of a sign-in or API token, ImportAlreadyRunning(message) a 409.
+    "TokenError": 1,
+    "ImportAlreadyRunning": 0,
+}
 KEYWORDS = {"message", "summary", "explanation"}
 FUNCTIONS = {
     "describe",
@@ -28,11 +37,13 @@ FUNCTIONS = {
     "_compared",
     "_why_unknown",
     "compare",
+    "_not_set_up",
 }
 CONSTANT_SUFFIXES = (
     "_EXPLANATION",
     "_MESSAGE",
     "_MESSAGES",
+    "_REASONS",
     "DISCLAIMER",
     "SOURCE_NAMES",
 )
@@ -97,8 +108,9 @@ def _texts(tree: ast.AST) -> Iterator[ast.expr]:
                 elif isinstance(inner, ast.List):
                     yield from inner.elts
                 elif isinstance(inner, (ast.Assign, ast.AugAssign)) and isinstance(
-                    inner.value, (ast.Constant, ast.JoinedStr)
+                    inner.value, (ast.Constant, ast.JoinedStr, ast.BoolOp, ast.IfExp)
                 ):
+                    # who = event.subject_email or "a user"
                     yield inner.value
                 elif isinstance(inner, ast.Assign) and isinstance(
                     inner.value, ast.Tuple
@@ -112,6 +124,21 @@ def _texts(tree: ast.AST) -> Iterator[ast.expr]:
                     yield from (v for v in node.value.values if v is not None)
                 else:
                     yield node.value
+
+
+def _pieces(node: ast.expr) -> Iterator[ast.expr]:
+    """The texts inside a choice or a sum: "a" if x else "b", "a" + ("b" if x else "")."""
+    if isinstance(node, ast.IfExp):
+        yield from _pieces(node.body)
+        yield from _pieces(node.orelse)
+    elif isinstance(node, ast.BoolOp):
+        for value in node.values:
+            yield from _pieces(value)
+    elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        yield from _pieces(node.left)
+        yield from _pieces(node.right)
+    else:
+        yield node
 
 
 def _is_text(text: str) -> bool:
@@ -128,9 +155,12 @@ def english_texts(root: Path = APP) -> dict[str, str]:
             continue
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in _texts(tree):
-            text = template(node)
-            if text and _is_text(text):
-                found.setdefault(text, f"{path.relative_to(root.parent)}:{node.lineno}")
+            for piece in _pieces(node):
+                text = template(piece)
+                if text and _is_text(text):
+                    found.setdefault(
+                        text, f"{path.relative_to(root.parent)}:{piece.lineno}"
+                    )
     return found
 
 
