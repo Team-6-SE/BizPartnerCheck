@@ -61,7 +61,11 @@ attributes). After deploying, check the server once with `docker compose exec ca
 
 ### 4. Backend container ran as root (medium) – fixed
 
-The backend image now runs as user `app` (uid 10001). A new CI job "Container images" builds both images on
+The backend image now runs as user `app` (uid 10001). The first Trivy run found 7 critical vulnerabilities in
+the Debian packages of the backend base image (gnutls CVE-2026-33845 and CVE-2026-42010, openssl CVE-2026-31789,
+perl CVE-2026-13221, CVE-2026-42496 and CVE-2026-8376), all with fixes available: both Dockerfiles now install the
+operating system security updates while building (`apt-get upgrade`, `apk upgrade`), and the uv download cache is
+no longer left in the image. Our Python packages had no finding. A new CI job "Container images" builds both images on
 every pull request, checks that the backend does not run as root and starts, and scans both images with Trivy
 (fails on a critical vulnerability with a fix available; high ones are shown in the log). The frontend image keeps
 nginx's own model (master as root, workers as `nginx`), see accepted risks.

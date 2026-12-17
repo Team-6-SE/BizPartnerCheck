@@ -8,9 +8,16 @@ ENV UV_NO_DEV=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
+# Security fixes of the operating system packages (openssl, gnutls, …) that came out
+# after the base image was built (SCRUM-240: Trivy found critical ones with fixes).
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY pyproject.toml uv.lock ./
 
-RUN uv sync --locked --no-dev --no-install-project
+# No download cache in the image: it only adds size (and duplicate packages to scan).
+RUN uv sync --locked --no-dev --no-install-project && rm -rf /root/.cache/uv
 
 COPY app ./app
 COPY alembic.ini ./alembic.ini

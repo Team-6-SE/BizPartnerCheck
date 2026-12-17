@@ -147,12 +147,15 @@ jobs:
           for image in bizpartnercheck-backend:ci bizpartnercheck-frontend:ci; do
             docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
               aquasec/trivy:latest image --quiet --ignore-unfixed \
-              --severity HIGH,CRITICAL --exit-code 0 "$image"
+              --scanners vuln --severity HIGH,CRITICAL --exit-code 0 "$image"
           done
       - name: No critical vulnerability with a fix available
         run: |
+          # Both images are scanned, also when the first one fails.
+          failed=0
           for image in bizpartnercheck-backend:ci bizpartnercheck-frontend:ci; do
             docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
               aquasec/trivy:latest image --quiet --ignore-unfixed \
-              --severity CRITICAL --exit-code 1 "$image"
+              --scanners vuln --severity CRITICAL --exit-code 1 "$image" || failed=1
           done
+          exit "$failed"

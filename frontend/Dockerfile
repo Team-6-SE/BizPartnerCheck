@@ -17,6 +17,10 @@ RUN npm run build
 
 FROM nginx:1.27-alpine
 
+# Security fixes of the Alpine packages that came out after the base image was built
+# (SCRUM-240).
+RUN apk upgrade --no-cache
+
 # Single-page app: every path (e.g. /partners, /auth/callback) gets index.html.
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
