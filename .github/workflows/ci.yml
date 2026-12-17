@@ -126,3 +126,33 @@ jobs:
       - name: Frontend dependencies (npm audit, high and critical)
         working-directory: frontend
         run: npm audit --audit-level=high
+  images:
+    # SCRUM-240: the Dockerfiles build, the backend does not run as root, and the images
+    # have no known critical vulnerability with a fix available.
+    name: Container images (build, non-root, Trivy scan)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build backend image
+        run: docker build -t bizpartnercheck-backend:ci backend
+      - name: Build frontend image
+        run: docker build -t bizpartnercheck-frontend:ci frontend
+      - name: Backend runs as an ordinary user and starts
+        run: |
+          test "$(docker run --rm bizpartnercheck-backend:ci id -u)" != "0"
+          docker run --rm -e DATABASE_URL=postgresql+psycopg://x:y@localhost:5432/z \
+            bizpartnercheck-backend:ci uv run --no-sync python -c "import app.main"
+      - name: Vulnerabilities (all high and critical, for the log)
+        run: |
+          for image in bizpartnercheck-backend:ci bizpartnercheck-frontend:ci; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+              aquasec/trivy:latest image --quiet --ignore-unfixed \
+              --severity HIGH,CRITICAL --exit-code 0 "$image"
+          done
+      - name: No critical vulnerability with a fix available
+        run: |
+          for image in bizpartnercheck-backend:ci bizpartnercheck-frontend:ci; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+              aquasec/trivy:latest image --quiet --ignore-unfixed \
+              --severity CRITICAL --exit-code 1 "$image"
+          done

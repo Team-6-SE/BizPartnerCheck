@@ -10,6 +10,9 @@ COPY . .
 # The sign-in server is built into the app (Vite reads VITE_* at build time).
 ARG VITE_OIDC_AUTHORITY
 ENV VITE_OIDC_AUTHORITY=$VITE_OIDC_AUTHORITY
+# Contact address of the legal pages (business mailbox, docs/email-setup.md).
+ARG VITE_LEGAL_CONTACT_EMAIL
+ENV VITE_LEGAL_CONTACT_EMAIL=$VITE_LEGAL_CONTACT_EMAIL
 RUN npm run build
 
 FROM nginx:1.27-alpine

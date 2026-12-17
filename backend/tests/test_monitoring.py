@@ -97,3 +97,22 @@ def test_logs_correlation_id_without_secrets(anonymous_client: TestClient, caplo
         for event in events
     )
     assert "secret-token-not-for-log" not in str(events)
+
+
+def test_refused_requests_are_logged_too(anonymous_client: TestClient, caplog):
+    # SCRUM-240: a request without a token (401) is exactly what the log should show.
+    with caplog.at_level(logging.INFO, logger="bizpartnercheck.http"):
+        response = anonymous_client.get(
+            "/api/v1/partners", headers={"X-Correlation-ID": "refused-1"}
+        )
+    assert response.status_code == 401
+    assert response.headers["x-correlation-id"] == "refused-1"
+    events = [
+        json.loads(row.message)
+        for row in caplog.records
+        if row.name == "bizpartnercheck.http"
+    ]
+    assert any(
+        event["correlation_id"] == "refused-1" and event["status"] == 401
+        for event in events
+    )

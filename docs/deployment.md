@@ -47,8 +47,11 @@ the JSON file have to be made in the admin console as well (or the realm is dele
 
 ### After the first start
 
-The realm file also creates the local demo users (`demo@…`, `admin@…`) whose passwords are in the README. On a
-server that anyone can reach they must not stay:
+The realm file also creates the local demo users (`demo@…`, `admin@…`) whose passwords are in the README. Servers
+do not get them: `compose.deploy.yml` first runs `keycloak/strip_demo_users.py` (service `keycloak_realm`), and
+Keycloak imports only the realm without them (SCRUM-240, [security-review.md](security-review.md)).
+
+A server whose realm was imported **before** this change still has them. Delete them once:
 
 ```bash
 cd /opt/bizpartnercheck
