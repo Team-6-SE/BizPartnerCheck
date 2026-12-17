@@ -129,6 +129,8 @@ lost: admin console → Users → `admin@bizpartnercheck.local` → Credentials 
 - Organisation user management and Keycloak role setup: [docs/user-management.md](docs/user-management.md)
 - API tokens for ERP software: create, revoke, Keycloak setup: [docs/api-tokens.md](docs/api-tokens.md)
 - Check API for ERP software: start checks, idempotency keys, request limit: [docs/check-api.md](docs/check-api.md)
+- Security review (OWASP), findings, fixes and accepted risks: [docs/security-review.md](docs/security-review.md)
+- Business e-mail (sender address, SPF/DKIM/DMARC, Keycloak e-mails): [docs/email-setup.md](docs/email-setup.md)
 - How external sources are connected (result format, time limits, fake sources): [docs/source-adapters.md](docs/source-adapters.md)
 - BMF fake-company list: import, matching and the 24-hour warning: [docs/bmf.md](docs/bmf.md)
 - Firmenbuch check: API key, statuses, stored data and what to verify: [docs/firmenbuch.md](docs/firmenbuch.md)

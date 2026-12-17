@@ -65,7 +65,7 @@ Fill in every `REPLACE_WITH_…` and `example.com` value:
 | `OIDC_ISSUER`, `OIDC_JWKS_URL` | Replace `auth.example.com` with your `AUTH_DOMAIN` |
 | `KEYCLOAK_DB_PASSWORD`, `KEYCLOAK_ADMIN_PASSWORD` | Long random passwords. The admin password opens the Keycloak console. |
 | `KEYCLOAK_API_CLIENT_SECRET`, `KEYCLOAK_REGISTRATION_CLIENT_SECRET` | Two different random values |
-| `SMTP_*` | Your mail server |
+| `SMTP_*` | Your mail server: a business sender on your own domain with SPF, DKIM and DMARC ([email-setup.md](email-setup.md)) |
 | `FIRMENBUCH_API_KEY`, `GISA_API_KEY` | Optional, see section 1 |
 
 Make random values with `openssl rand -hex 32`. Leave all `*_ADAPTER` settings **empty** on a real
@@ -101,9 +101,11 @@ seconds on its first start. The backend creates all database tables by itself.
 
 Do **not** run `docker compose … pull`: it would replace your own images with the team's test images.
 
-### 2.5 Remove the demo accounts
+### 2.5 Demo accounts
 
-The sign-in setup brings two demo accounts whose passwords are public. Delete them right after the first start:
+The local sign-in setup has two demo accounts whose passwords are public. A server installed with this version never
+gets them: the `keycloak_realm` service removes them before Keycloak imports the realm. Check in the Keycloak console
+(*Users*) that the list is empty. Only if you installed an older version, delete them once:
 
 ```bash
 cd /opt/bizpartnercheck
@@ -272,7 +274,7 @@ The release notes say when such a change has to be made by hand in the Keycloak 
 | Browser: certificate error or "connection refused" | DNS does not point to the server yet, or port 80/443 is blocked. Check `dc logs caddy`. |
 | Sign-in page shows "Invalid redirect uri" | `DOMAIN` was different when Keycloak started for the first time. Fix it in the Keycloak console → Clients → `bizpartnercheck-web` → Valid redirect URIs (`https://<DOMAIN>/*`). |
 | After sign-in: endless loop or "401" | The frontend image was built for another `AUTH_DOMAIN` (2.3), or `OIDC_ISSUER` does not match `https://<AUTH_DOMAIN>/realms/bizpartnercheck`. |
-| No e-mails arrive | Check `SMTP_*`, then Keycloak console → Realm settings → Email → **Test connection**. Look at `dc logs keycloak`. |
+| No e-mails arrive | Check `SMTP_*`, run `sh scripts/apply-keycloak-email.sh` (Keycloak reads the realm file only once), then Keycloak console → Realm settings → Email → **Test connection**. Look at `dc logs keycloak`. See [email-setup.md](email-setup.md). |
 | BMF shows "Error: not imported yet" | Wait a minute after a start. If it stays: `dc logs backend | grep -i bmf` (no internet access to the BMF?). |
 | A source always shows "Error" | The server cannot reach that service, or the API key is wrong or expired. `dc logs worker` shows the reason. |
 | Firmenbuch or GISA are "Not checked" | No API key in `deploy.env`. This is allowed; add the key and run `dc up -d`. |

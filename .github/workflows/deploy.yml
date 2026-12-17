@@ -42,8 +42,10 @@ jobs:
             ghcr.io/team-6-se/bizpartnercheck-frontend:staging
             ghcr.io/team-6-se/bizpartnercheck-frontend:${{ github.sha }}
           # Repository variable AUTH_DOMAIN (Settings → Secrets and variables → Actions → Variables).
+          # Repository variable LEGAL_CONTACT_EMAIL: business mailbox for the legal pages.
           build-args: |
             VITE_OIDC_AUTHORITY=https://${{ vars.AUTH_DOMAIN }}/realms/bizpartnercheck
+            VITE_LEGAL_CONTACT_EMAIL=${{ vars.LEGAL_CONTACT_EMAIL }}
 
   deploy:
     name: Deploy to staging server

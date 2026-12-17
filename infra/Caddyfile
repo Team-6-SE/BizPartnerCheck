@@ -1,14 +1,34 @@
+# Security headers (SCRUM-240, docs/security-review.md).
+(common_headers) {
+    header {
+        # Browsers use HTTPS only for a year, also for subdomains.
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+        # Do not tell which server software runs.
+        -Server
+    }
+}
 
 {$DOMAIN} {
     tls {
         protocols tls1.2 tls1.3
     }
+    import common_headers
 
     handle /api/* {
+        # The API is never shown inside another site's frame. No CSP here: the API
+        # documentation (/api/v1/docs) loads Swagger UI from its CDN.
+        header X-Frame-Options "DENY"
         reverse_proxy backend:8000
     }
 
     handle {
+        # The web app loads only its own files; it talks to the API and to Keycloak.
+        # Inline styles: React sets style attributes (e.g. progress bars).
+        header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self'; connect-src 'self' https://{$AUTH_DOMAIN}; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://{$AUTH_DOMAIN}; object-src 'none'"
+        header X-Frame-Options "DENY"
         reverse_proxy frontend:80
     }
 }
@@ -17,6 +37,8 @@
     tls {
         protocols tls1.2 tls1.3
     }
+    # Keycloak sets its own Content-Security-Policy and X-Frame-Options.
+    import common_headers
 
     reverse_proxy keycloak:8080
 }

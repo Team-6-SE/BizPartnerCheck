@@ -130,8 +130,6 @@ app = FastAPI(
 # Error responses and examples for every endpoint (SCRUM-215, app/api_docs).
 install_api_docs(app)
 
-app.middleware("http")(request_logging)
-
 REQUEST_PARTS = {"body", "path", "query", "header", "cookie"}
 API_PREFIX = "/api/v1"
 # The API documentation and the registration work without a token.
@@ -163,7 +161,8 @@ async def require_bearer_token(request: Request, call_next):
 async def answer_in_language(request: Request, call_next):
     """S9.2: the language of the request (Accept-Language) for everything people read.
 
-    Added last, so it runs first: also the 401 above and every error is translated.
+    Added after require_bearer_token, so it wraps it: also the 401 above and every
+    error is translated.
     Evidence records stay as stored: their hash covers the English text."""
     language = language_from_header(request.headers.get("accept-language"))
     token = set_language(language)
@@ -196,6 +195,11 @@ async def answer_in_language(request: Request, call_next):
         headers=headers,
         media_type=response.media_type,
     )
+
+
+# Registered last, so it runs first and wraps everything above: requests refused with
+# 401 by require_bearer_token are logged and get an X-Correlation-ID too (SCRUM-240).
+app.middleware("http")(request_logging)
 
 
 @app.exception_handler(StarletteHTTPException)

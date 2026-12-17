@@ -137,6 +137,16 @@ services:
       retries: 10
 
 
+  # The realm file without the local demo users (their passwords are public in the
+  # README). Runs before Keycloak; Keycloak imports only its output (SCRUM-240).
+  keycloak_realm:
+    image: python:3.13-alpine
+    command: ["python", "/scripts/strip_demo_users.py", "/in", "/out"]
+    volumes:
+      - ./keycloak/import:/in:ro
+      - ./keycloak/strip_demo_users.py:/scripts/strip_demo_users.py:ro
+      - keycloak_import:/out
+
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.2
     command: ["start", "--import-realm"]
@@ -163,12 +173,16 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      # Where replies to these e-mails go (a mailbox people read); empty = no Reply-To.
+      SMTP_REPLY_TO: ${SMTP_REPLY_TO:-}
     volumes:
-      - ./keycloak/import:/opt/keycloak/data/import:ro
+      - keycloak_import:/opt/keycloak/data/import:ro
       - ./keycloak/themes/bizpartnercheck:/opt/keycloak/themes/bizpartnercheck:ro
     depends_on:
       keycloak_db:
         condition: service_healthy
+      keycloak_realm:
+        condition: service_completed_successfully
     expose:
       - "8080"
 
@@ -178,3 +192,4 @@ volumes:
   caddy_data:
   caddy_config:
   keycloak_db_data:
+  keycloak_import:
