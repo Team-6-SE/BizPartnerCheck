@@ -119,7 +119,11 @@ jobs:
         working-directory: backend
         run: |
           uv export --frozen --no-hashes --no-emit-project -o "$RUNNER_TEMP/requirements.txt"
-          uvx pip-audit -r "$RUNNER_TEMP/requirements.txt" --no-deps --disable-pip
+          # GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940): Pillow ImageMath divide/modulo crash, no fixed
+          # version yet. We never call ImageMath (Pillow only comes with fpdf2), see
+          # docs/security-review.md "Accepted risks". Remove the ignore once a fix is released.
+          uvx pip-audit -r "$RUNNER_TEMP/requirements.txt" --no-deps --disable-pip \
+            --ignore-vuln GHSA-rr9w-vmjp-9cg9
       - uses: actions/setup-node@v4
         with:
           node-version: 22

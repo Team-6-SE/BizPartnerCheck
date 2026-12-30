@@ -127,6 +127,12 @@ Users of another organisation are covered by `test_users.py` (foreign users answ
 - **No external penetration test**: this review was done by the team; a professional test is recommended before
   a commercial launch.
 
+- **Pillow CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9** (found 30 Dec 2026, no fixed version yet): `ImageMath` divide
+  or modulo with `-1` on a crafted 32-bit TIFF crashes the process. BizPartnerCheck never calls `ImageMath` and
+  never opens images from users; Pillow is only installed as a dependency of fpdf2 for the PDF report. The CI
+  audit ignores exactly this advisory (`--ignore-vuln` in `.github/workflows/ci.yml`); remove the ignore and
+  update Pillow as soon as a fixed version is released.
+
 ## How to repeat
 
 ```bash
