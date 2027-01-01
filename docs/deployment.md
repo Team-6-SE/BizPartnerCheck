@@ -18,6 +18,29 @@ Internet ──443──► Caddy ─┬─ /api/*  ──► backend (FastAPI, 
   The workflow is started by hand (Actions → Deploy to Staging → Run workflow) until the server exists; then add
   `push: branches: [main]` again for automatic deployments.
 
+## Staging in one go (demo server)
+
+For a demo server without a domain of our own. About 30 minutes, most of it waiting.
+
+1. **Server**: an Ubuntu 24.04 VM with at least 2 vCPU, 4 GB RAM and 30 GB disk. Open the ports 22, 80 and 443 in
+   the provider's firewall. Give it a **static** public IP address.
+2. **Two names**: e.g. two free names at [duckdns.org](https://www.duckdns.org), one for the app and one for the
+   sign-in, both with the server's IP address.
+3. **Mail account** that can send with SMTP on port 587 (for Gmail: an app password).
+4. On the server:
+
+   ```bash
+   git clone https://github.com/Team-6-SE/bizpartnercheck.git
+   cd bizpartnercheck
+   bash infra/scripts/setup-staging.sh <app name> <sign-in name>
+   ```
+
+The script installs Docker, creates all secrets on the server, turns on the fake sources, builds the images and
+waits until the app answers over HTTPS. **Update** to the newest code: `git pull`, then the same command again;
+settings and data stay.
+
+The public sign-in page is on the internet, so delete the server after the demo if nobody looks after it.
+
 ## Settings
 
 All variables are listed in `infra/deploy.env.example`. Copy it to `deploy.env` on the server and fill in real values.
