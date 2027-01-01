@@ -20,6 +20,11 @@ x-backend-env: &backend-env
   # Personal key from gisa.gv.at (docs/gisa.md); empty = no GISA in runs.
   GISA_API_KEY: ${GISA_API_KEY:-}
   GISA_BASE_URL: ${GISA_BASE_URL:-}
+  # Annual accounts for the financial indicator: "fake" = sample data, empty = off.
+  FINANCIALS_SOURCE: ${FINANCIALS_SOURCE:-}
+  FINANCIAL_EQUITY_RATIO_MIN_PERCENT: ${FINANCIAL_EQUITY_RATIO_MIN_PERCENT:-8}
+  FINANCIAL_FILING_DEADLINE_MONTHS: ${FINANCIAL_FILING_DEADLINE_MONTHS:-9}
+  EVIDENCE_RETENTION_YEARS: ${EVIDENCE_RETENTION_YEARS:-7}
   SOURCE_TIMEOUT_SECONDS: ${SOURCE_TIMEOUT_SECONDS:-8}
   SOURCE_MAX_RETRIES: ${SOURCE_MAX_RETRIES:-2}
   SOURCE_DEADLINE_SECONDS: ${SOURCE_DEADLINE_SECONDS:-30}
@@ -65,6 +70,8 @@ services:
       KEYCLOAK_API_CLIENT_SECRET: ${KEYCLOAK_API_CLIENT_SECRET:?Set KEYCLOAK_API_CLIENT_SECRET}
       KEYCLOAK_REGISTRATION_CLIENT_SECRET: ${KEYCLOAK_REGISTRATION_CLIENT_SECRET:?Set KEYCLOAK_REGISTRATION_CLIENT_SECRET}
       APP_BASE_URL: https://${DOMAIN:?Set DOMAIN}
+      # Requests per minute and API token; 0 switches the limit off.
+      API_TOKEN_RATE_LIMIT: ${API_TOKEN_RATE_LIMIT:-60}
       # Only Caddy reaches the backend: trust its X-Forwarded-For, so the registration
       # rate limit sees the visitor's address and not Caddy's.
       FORWARDED_ALLOW_IPS: "*"
@@ -113,6 +120,12 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
+    # The backend asks Keycloak under its public name. Inside the server this name leads
+    # straight to Caddy, so it also works where a server cannot reach its own public IP.
+    networks:
+      default:
+        aliases:
+          - ${AUTH_DOMAIN:?Set AUTH_DOMAIN}
     depends_on:
       - backend
       - frontend

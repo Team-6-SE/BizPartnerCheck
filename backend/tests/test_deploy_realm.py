@@ -1,6 +1,7 @@
 """Servers never get the local demo users (SCRUM-240, infra/keycloak/strip_demo_users.py)."""
 
 import json
+import re
 import runpy
 from pathlib import Path
 
@@ -103,3 +104,23 @@ def test_no_personal_address_is_a_server_default() -> None:
     example = (INFRA / "deploy.env.example").read_text(encoding="utf-8")
     assert "fh-krems.ac.at" not in example
     assert "SMTP_REPLY_TO=" in example
+
+
+# --- Settings the server passes on ----------------------------------------------
+
+
+def test_the_server_passes_on_every_documented_setting() -> None:
+    # FINANCIALS_SOURCE and others were documented but never reached the containers.
+    compose = (INFRA / "compose.deploy.yml").read_text(encoding="utf-8")
+    example = (INFRA / "deploy.env.example").read_text(encoding="utf-8")
+    names = re.findall(r"^(?:# ?)?([A-Z][A-Z0-9_]+)=", example, re.MULTILINE)
+    assert "FINANCIALS_SOURCE" in names
+    assert [n for n in names if f"${{{n}" not in compose] == []
+
+
+def test_the_setup_script_writes_every_required_setting() -> None:
+    compose = (INFRA / "compose.deploy.yml").read_text(encoding="utf-8")
+    script = (INFRA / "scripts" / "setup-staging.sh").read_text(encoding="utf-8")
+    required = set(re.findall(r"\$\{([A-Z_]+):\?", compose))
+    written = set(re.findall(r"^([A-Z_]+)=", script, re.MULTILINE))
+    assert required - written == set()

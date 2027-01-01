@@ -9,7 +9,10 @@ nothing depends on the official sources answering on the day.
 
 ## 1. Prepare (once, about 20 minutes, at least a day before)
 
-**1.1 Staging with the fake sources.** In `deploy.env` on the staging server:
+**1.1 Staging with the fake sources.** Set the server up with `setup-staging.sh` ([deployment.md](deployment.md),
+"Staging in one go"). It turns on the fake sources and the sample annual accounts, so every answer is marked "fake"
+in the result and the demo does not depend on VIES or the BMF website being up. On a server set up by hand, put this
+into `deploy.env` and run `dc up -d` ([installation-guide.md](installation-guide.md), section 3):
 
 ```env
 VIES_ADAPTER=fake-ok
@@ -19,9 +22,6 @@ FIRMENBUCH_ADAPTER=fake-ok
 GISA_ADAPTER=fake-ok
 FINANCIALS_SOURCE=fake
 ```
-
-Then `dc up -d` ([installation-guide.md](installation-guide.md), section 3). With the fakes, every answer is
-marked "fake" in the result, and the demo does not depend on VIES or the BMF website being up.
 
 **1.2 A demo organization.** Register a new organization on staging, e.g. "Demo Bau GmbH", with a team e-mail
 address that everyone presenting can read. Set up the authenticator app on the presenter's phone. Under
