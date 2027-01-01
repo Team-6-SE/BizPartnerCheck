@@ -84,8 +84,18 @@ def test_e_mail_subjects_exist_in_english_and_german() -> None:
         "executeActionsSubject",
         "passwordResetSubject",
     } <= (english.keys())
-    assert all(text.startswith("BizPartnerCheck: ") for text in english.values())
-    assert all(text.startswith("BizPartnerCheck: ") for text in german.values())
+    subjects = [text for key, text in english.items() if key.endswith("Subject")]
+    assert all(text.startswith("BizPartnerCheck: ") for text in subjects)
+    # SCRUM-248: who registers has no administrator, and both texts need the link.
+    for key in ("executeActionsBody", "executeActionsBodyHtml"):
+        assert "administrator" not in english[key].lower()
+        assert all(part in english[key] for part in ("{0}", "{3}", "{4}"))
+    subjects = [text for key, text in german.items() if key.endswith("Subject")]
+    assert all(text.startswith("BizPartnerCheck: ") for text in subjects)
+    # SCRUM-248: who registers has no administrator, and both texts need the link.
+    for key in ("executeActionsBody", "executeActionsBodyHtml"):
+        assert "administrator" not in german[key].lower()
+        assert all(part in german[key] for part in ("{0}", "{3}", "{4}"))
     assert "parent=keycloak" in (THEME / "theme.properties").read_text()
 
 

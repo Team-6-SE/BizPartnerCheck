@@ -179,8 +179,9 @@ def _find_or_create_partner(
         )
     found = by_vat or by_register
     if found is not None:
-        # A number the ERP knows but the stored partner does not have would change
-        # what is checked; the user adds it in the app on purpose instead.
+        # The API never changes the numbers of a partner: the user adds a missing one
+        # in the app on purpose. Until then the check is refused (SCRUM-248): without
+        # that number whole sources would be left out, and the result could be green.
         other = register_number if found is by_vat else vat_number
         stored_other = (
             found.company_register_number if found is by_vat else found.vat_number
@@ -190,6 +191,18 @@ def _find_or_create_partner(
                 status.HTTP_409_CONFLICT,
                 "partner_mismatch",
                 "The numbers sent do not match the stored partner.",
+            )
+        if other and not stored_other:
+            register_missing = found is by_vat
+            raise api_error(
+                status.HTTP_409_CONFLICT,
+                "partner_mismatch",
+                "This partner is saved without a company register number. Add the "
+                "number on the Partners page, then check again."
+                if register_missing
+                else "This partner is saved without a VAT number. Add the number on "
+                "the Partners page, then check again.",
+                field="company_register_number" if register_missing else "vat_number",
             )
         return found.id, False
     partner = create_partner(numbers, db, organization_id)

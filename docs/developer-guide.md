@@ -190,7 +190,7 @@ names the request field that is wrong, when there is one.
 | `401` | Access token missing, expired (`token_expired`), or API token revoked (`token_revoked`) | Get a new access token once and repeat. If it still fails, the API token is revoked or expired: ask the admin for a new one. |
 | `403` | Wrong scope (`forbidden`), or the organisation's subscription is suspended (`organization_suspended`) | Do not repeat; tell an admin. |
 | `404` | Partner or check not found (also for ids of other organisations) | Do not repeat. |
-| `409` | Not possible now: `partner_archived`, `partner_mismatch` (the two numbers belong to two different partners, or do not match the stored partner), `idempotency_key_reused` (same key, other body) | Do not repeat; a person fixes the data in the app. |
+| `409` | Not possible now: `partner_archived`, `partner_mismatch` (the two numbers belong to two different partners, do not match the stored partner, or one of them is not stored for it yet), `idempotency_key_reused` (same key, other body) | Do not repeat; a person fixes the data in the app. |
 | `422` | Invalid request: `missing_identifier`, `invalid_vat_format`, `invalid_register_number_format`, `unknown_trade`, `invalid_request` | Do not repeat; fix the data. |
 | `429` | More than 60 requests per minute with this API token (`rate_limited`) | Wait the seconds in the `Retry-After` header, then repeat. |
 | `503` | Temporarily not available (`check_queue_unavailable`, `database_unavailable`, `auth_unavailable`) | Repeat after a few seconds, with growing pauses (2, 4, 8, 16 s). |

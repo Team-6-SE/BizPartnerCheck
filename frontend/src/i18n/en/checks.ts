@@ -144,6 +144,7 @@ export const partner = {
 
 /** The partner list (S3.1, S3.2). */
 export const partners = {
+  readOnly: 'Your role can look at partners and results, but not add, change or check partners.',
   title: 'Partners',
   description:
     'Add a partner by its VAT number or company register number and check it against VIES, the BMF and HFU lists, the Firmenbuch and GISA.',

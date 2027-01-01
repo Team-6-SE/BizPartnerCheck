@@ -25,8 +25,8 @@ marked "fake" in the result, and the demo does not depend on VIES or the BMF web
 
 **1.2 A demo organization.** Register a new organization on staging, e.g. "Demo Bau GmbH", with a team e-mail
 address that everyone presenting can read. Set up the authenticator app on the presenter's phone. Under
-**Settings → Organization**, enter an **Own VAT Number** (e.g. `ATU99999999`): without it the HFU source cannot
-be asked and every Austrian check stays yellow.
+**Settings → Organization**, enter an **Own VAT Number** (e.g. `ATU99999999`): with the
+real HFU source (`HFU_ADAPTER` empty) every Austrian check stays yellow without it. The fake source answers anyway.
 
 **1.3 Two more users** under **Users**: a Checker and a Reviewer (real addresses of team members), to show the
 roles.
@@ -88,7 +88,7 @@ After the seed, **revoke** the "Demo seed" token. Then open each result page onc
 | Problem | What to do |
 |---|---|
 | Sign-in e-mail or code does not arrive | Use the already signed-in second browser window (prepare one). |
-| A check stays yellow because of HFU | The organization has no **Own VAT Number** (step 1.2). Show an existing result instead. |
+| A check stays yellow because of HFU | The real HFU source is on and the organization has no **Own VAT Number** (step 1.2). Show an existing result instead. |
 | Staging is not reachable | Play the [video guides](video-guides.md) and show the PDF downloaded the day before. |
 | Someone asks whether the data is real | "In the demo the sources are simulated and marked 'fake'. On a customer's server the real registers are asked." |
 

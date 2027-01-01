@@ -10,7 +10,10 @@ export const dashboard: Messages<typeof en.dashboard> = {
   recent: 'Letzte Prüfungen',
   recentHint: 'Die neuesten Prüfläufe Ihrer Organisation.',
   noChecks: 'Noch keine Prüfungen',
-  noChecksHint: 'Prüfungen in VIES, der BMF-Liste, der HFU-Liste, dem Firmenbuch und GISA folgen in Kürze.',
+  noChecksHint: 'Prüfen Sie Ihren ersten Partner: Alle Register werden in einem Schritt abgefragt.',
+  openHistory: 'Verlauf öffnen',
+  needsAttentionHint: 'Gelb oder Rot in diesem Monat',
+  loadFailed: 'Die letzten Prüfungen konnten nicht geladen werden.',
 }
 
 export const guides: Messages<typeof en.guides> = {

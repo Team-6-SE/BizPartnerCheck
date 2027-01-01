@@ -8,7 +8,10 @@ export const dashboard = {
   recent: 'Recent Checks',
   recentHint: 'The latest check runs of your organization.',
   noChecks: 'No Checks Yet',
-  noChecksHint: 'Checks against VIES, the BMF list, the HFU list, the Firmenbuch and GISA are coming soon.',
+  noChecksHint: 'Check your first partner: all registers are asked in one step.',
+  openHistory: 'Open History',
+  needsAttentionHint: 'Yellow or red this month',
+  loadFailed: 'The latest checks could not be loaded.',
 }
 
 export const guides = {

@@ -4,7 +4,7 @@ import re
 import uuid
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.auth import CurrentUser, OrgAdmin
 from app.db.session import get_db
 from app.errors import api_error
+from app.security.events import EventType, record_event
 from app.tenancy import get_current_organization_id
 from app.users.directory import Directory, KeycloakDirectory, MANAGED_ROLES
 
@@ -33,6 +34,32 @@ class ChangeRole(BaseModel):
 
 class ChangeStatus(BaseModel):
     enabled: bool
+
+
+def _log(
+    db: Session,
+    admin: CurrentUser,
+    organization_id: uuid.UUID,
+    event_type: EventType,
+    user: dict[str, Any],
+    summary: str,
+    request: Request,
+) -> None:
+    """Write who did it into the security log (NFR-08, SCRUM-248).
+
+    Keycloak only sees this app's service account, so its own copied entries cannot
+    name the admin. The caller commits.
+    """
+    record_event(
+        db,
+        organization_id=organization_id,
+        event_type=event_type,
+        actor=admin,
+        summary=summary,
+        subject_id=user["id"],
+        subject_email=user.get("email"),
+        ip_address=request.client.host if request.client else None,
+    )
 
 
 def _scoped_lock(db: Session, organization_id: uuid.UUID) -> None:
@@ -125,8 +152,10 @@ def list_users(
 def invite_user(
     body: InviteUser,
     _admin: OrgAdmin,
+    request: Request,
     directory: Directory,
     organization_id: OrganizationId,
+    db: DbSession,
 ) -> dict[str, Any]:
     """Invite a user by email; they set their password from the invitation email."""
     _verify_active_admin(_admin, directory, organization_id)
@@ -137,6 +166,17 @@ def invite_user(
     if not name:
         raise api_error(422, "invalid_name", "Name is required.", "name")
     created = directory.invite(email, name, organization_id, body.role)
+    role = body.role
+    _log(
+        db,
+        _admin,
+        organization_id,
+        EventType.USER_CREATED,
+        created,
+        f"User {email} invited as {role}",
+        request,
+    )
+    db.commit()
     return _present(directory, created)
 
 
@@ -144,8 +184,10 @@ def invite_user(
 def resend_invitation(
     user_id: uuid.UUID,
     _admin: OrgAdmin,
+    request: Request,
     directory: Directory,
     organization_id: OrganizationId,
+    db: DbSession,
 ) -> dict[str, str]:
     """Send the invitation email again to a user who has not verified it yet."""
     _verify_active_admin(_admin, directory, organization_id)
@@ -155,6 +197,17 @@ def resend_invitation(
             409, "already_verified", "This user has already verified their email."
         )
     directory.send_invitation(user["id"])
+    email = user.get("email")
+    _log(
+        db,
+        _admin,
+        organization_id,
+        EventType.USER_UPDATED,
+        user,
+        f"Invitation sent again to {email}",
+        request,
+    )
+    db.commit()
     return {"message": "Invitation sent."}
 
 
@@ -163,6 +216,7 @@ def change_role(
     user_id: uuid.UUID,
     body: ChangeRole,
     _admin: OrgAdmin,
+    request: Request,
     directory: Directory,
     organization_id: OrganizationId,
     db: DbSession,
@@ -176,6 +230,16 @@ def change_role(
         if old == "org-admin" and body.role != "org-admin" and user.get("enabled"):
             _ensure_other_admin(directory, organization_id, user["id"])
         directory.update_role(user["id"], body.role)
+        email, new = user.get("email"), body.role
+        _log(
+            db,
+            _admin,
+            organization_id,
+            EventType.ROLE_ASSIGNED,
+            user,
+            f"Role of {email} changed from {old} to {new}",
+            request,
+        )
         return _present(directory, directory.get_user(user_id, organization_id))
     finally:
         db.commit()
@@ -186,6 +250,7 @@ def change_status(
     user_id: uuid.UUID,
     body: ChangeStatus,
     _admin: OrgAdmin,
+    request: Request,
     directory: Directory,
     organization_id: OrganizationId,
     db: DbSession,
@@ -202,6 +267,18 @@ def change_status(
         ):
             _ensure_other_admin(directory, organization_id, user["id"])
         directory.set_enabled(user["id"], body.enabled)
+        email = user.get("email")
+        _log(
+            db,
+            _admin,
+            organization_id,
+            EventType.USER_UPDATED,
+            user,
+            f"Account of {email} activated"
+            if body.enabled
+            else f"Account of {email} deactivated",
+            request,
+        )
         return _present(directory, directory.get_user(user_id, organization_id))
     finally:
         db.commit()
@@ -211,6 +288,7 @@ def change_status(
 def delete_user(
     user_id: uuid.UUID,
     _admin: OrgAdmin,
+    request: Request,
     directory: Directory,
     organization_id: OrganizationId,
     db: DbSession,
@@ -223,6 +301,16 @@ def delete_user(
         if user.get("enabled") and _current_role(directory, user["id"]) == "org-admin":
             _ensure_other_admin(directory, organization_id, user["id"])
         directory.delete(user["id"])
+        email = user.get("email")
+        _log(
+            db,
+            _admin,
+            organization_id,
+            EventType.USER_DELETED,
+            user,
+            f"User {email} removed from the organisation",
+            request,
+        )
         return {"message": "User removed."}
     finally:
         db.commit()

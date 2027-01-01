@@ -13,7 +13,7 @@ export const settings: Messages<typeof en.settings> = {
   name: 'Name',
   ownVat: 'Eigene UID-Nummer',
   ownVatHint:
-    'Wird bei jeder UID-Prüfung als Anfragender an VIES übermittelt. VIES liefert dann eine Abfragenummer als Nachweis der Prüfung. Leer lassen, um ohne zu prüfen.',
+    'Wird bei jeder UID-Prüfung als Anfragender an VIES übermittelt. VIES liefert dann eine Abfragenummer als Nachweis der Prüfung. Ohne sie kann die HFU-Liste nicht abgefragt werden, und Prüfungen österreichischer Partner bleiben gelb.',
   licencePresets: 'Vorausgewählte Gewerbe',
   licencePresetsHint: 'Gewerbe, die beim Start einer neuen Prüfung vorausgewählt sind (demnächst).',
   saved: 'Gespeichert',
