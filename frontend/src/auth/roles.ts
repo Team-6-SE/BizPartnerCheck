@@ -4,6 +4,9 @@ import { useAuth } from 'react-oidc-context'
 /** Keycloak realm role of organisation admins (infra/keycloak/import). */
 export const ORG_ADMIN_ROLE = 'org-admin'
 
+/** Keycloak realm role of the platform operator (docs/platform-administration.md). */
+export const PLATFORM_ADMIN_ROLE = 'platform-admin'
+
 /**
  * Realm roles from the access token, to show or hide parts of the app.
  *

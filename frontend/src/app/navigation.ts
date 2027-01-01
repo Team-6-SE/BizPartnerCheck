@@ -11,7 +11,7 @@ import {
   UsersIcon,
 } from 'lucide-react'
 
-import { ORG_ADMIN_ROLE } from '@/auth/roles'
+import { ORG_ADMIN_ROLE, PLATFORM_ADMIN_ROLE } from '@/auth/roles'
 import type { en } from '@/i18n/en'
 
 export type NavItem = {
@@ -31,7 +31,7 @@ export type NavGroup = {
   items: NavItem[]
 }
 
-/** All screens of the web app (SRS 3.1.1). "Partners" and "Security Log" work so far. */
+/** All screens of the web app (SRS 3.1.1). */
 export const navigation: NavGroup[] = [
   {
     title: 'checks',
@@ -48,15 +48,15 @@ export const navigation: NavGroup[] = [
   {
     title: 'organization',
     items: [
-      { title: 'apiTokens', url: '/settings/api-tokens', icon: KeyRoundIcon },
-      { title: 'users', url: '/settings/users', icon: UsersIcon },
+      { title: 'apiTokens', url: '/settings/api-tokens', icon: KeyRoundIcon, role: ORG_ADMIN_ROLE },
+      { title: 'users', url: '/settings/users', icon: UsersIcon, role: ORG_ADMIN_ROLE },
       { title: 'settings', url: '/settings/organization', icon: Settings2Icon },
       { title: 'securityLog', url: '/settings/security-log', icon: ScrollTextIcon, role: ORG_ADMIN_ROLE },
     ],
   },
   {
     title: 'platform',
-    items: [{ title: 'organizations', url: '/admin/organizations', icon: ShieldIcon }],
+    items: [{ title: 'organizations', url: '/admin/organizations', icon: ShieldIcon, role: PLATFORM_ADMIN_ROLE }],
   },
 ]
 

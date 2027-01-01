@@ -60,8 +60,10 @@ difference: the same trades in another order are the same request.
 - A partner of your organisation with that VAT number or company register number is
   checked. When there is none, it is created (`partner_created: true`); `company_name`
   is used only then.
-- `409 partner_mismatch` when the two numbers belong to two different partners, or a
-  number contradicts the one stored for the partner. Fix the data in the app; the API
+- `409 partner_mismatch` when the two numbers belong to two different partners, a
+  number contradicts the one stored for the partner, or the partner is stored without
+  one of the numbers sent (otherwise the sources for that number would be left out
+  silently). Fix the data in the app; the API
   never changes the numbers of a partner.
 - `409 partner_archived` for an archived partner, `404 partner_not_found` for an
   unknown `partner_id`, `422 ambiguous_partner` for `partner_id` together with numbers.

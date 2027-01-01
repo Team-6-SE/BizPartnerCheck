@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
-import { Building2Icon, PlusIcon, SearchCheckIcon } from 'lucide-react'
+import { Building2Icon, InfoIcon, PlusIcon, SearchCheckIcon } from 'lucide-react'
 
 import {
   ApiError,
@@ -20,6 +20,7 @@ import {
   type CheckRun,
   type RunChange,
 } from '@/api/check-runs'
+import { canStartChecks, useRoles } from '@/auth/roles'
 import { ChangedSince } from '@/components/check-changes'
 import { CheckResultView } from '@/components/check-result'
 import { OverallBadge } from '@/components/overall-result'
@@ -83,6 +84,8 @@ function errorMessage(error: unknown): string {
 
 export function PartnersPage() {
   const { t } = useTranslation()
+  // Reviewers only read: no form and no buttons the API would refuse (SCRUM-248).
+  const mayWrite = canStartChecks(useRoles())
   const format = useFormat()
   const [partners, setPartners] = useState<Partner[]>([])
   const [archivedPartners, setArchivedPartners] = useState<Partner[]>([])
@@ -403,6 +406,7 @@ export function PartnersPage() {
   }
 
   function archiveButton(partner: Partner) {
+    if (!mayWrite) return null
     return (
       <Button
         variant="outline"
@@ -421,6 +425,7 @@ export function PartnersPage() {
         description={t('partners.description')}
       />
 
+      {mayWrite ? (
       <Card>
         <CardHeader>
           <CardTitle>
@@ -502,6 +507,13 @@ export function PartnersPage() {
           </form>
         </CardContent>
       </Card>
+      ) : (
+        <Alert>
+          <InfoIcon />
+          <AlertTitle>{t('newCheck.readOnlyTitle')}</AlertTitle>
+          <AlertDescription>{t('partners.readOnly')}</AlertDescription>
+        </Alert>
+      )}
 
       <Card aria-busy={loadState.status === 'loading'}>
         <CardHeader>
@@ -726,13 +738,15 @@ export function PartnersPage() {
                                 <time dateTime={partner.created_at}>{format.dateTime(partner.created_at)}</time>
                               </div>
                               <div className="flex flex-wrap items-center gap-2">
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => startEditing(partner)}
-                                >
-                                  {t('partners.editButton')}
-                                </Button>
+                                {mayWrite && (
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => startEditing(partner)}
+                                  >
+                                    {t('partners.editButton')}
+                                  </Button>
+                                )}
                                 {archiveButton(partner)}
                               </div>
                               <Link
@@ -938,8 +952,9 @@ function CheckButton({
   className?: string
 }) {
   const { t } = useTranslation()
+  const mayCheck = canStartChecks(useRoles())
   // Archived partners are not checked (the backend answers 404 for them).
-  if (partner.is_archived) return null
+  if (partner.is_archived || !mayCheck) return null
   // Every partner can be checked against the BMF list; VIES and the HFU list only with a VAT
   // number, the Firmenbuch and GISA only with a company register number (and once set up).
   // Partners from other EU countries: only VIES and the BMF list (S5.4).

@@ -183,8 +183,8 @@ class BmfAdapter(SourceAdapter):
         answer: dict[str, Any] = {
             "checked": {
                 "vatNumber": subject.vat_number,
-                "registerNumber": None,
-                "name": None,
+                "registerNumber": subject.register_number,
+                "name": subject.name,
             },
             "checkedAt": now.isoformat(),
             "listImportedAt": (now - timedelta(hours=1)).isoformat(),

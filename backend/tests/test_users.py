@@ -4,7 +4,10 @@ import uuid
 from typing import Any
 
 from fastapi.testclient import TestClient
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
+from app.db.models import SecurityEvent
 from app.errors import api_error
 from app.main import app
 from app.users.directory import get_directory
@@ -326,3 +329,40 @@ def test_list_users_filters_keycloak_by_org_and_rechecks_response(
     users = directory.list_users(ORG)
     assert [u["id"] for u in users] == [MEMBER_ID]
     assert observed[0]["q"] == f"organization_id:{ORG}"
+
+
+def test_changes_name_the_admin_in_the_security_log(
+    anonymous_client: TestClient, tokens: Any, db: Session
+) -> None:
+    # SCRUM-248 / NFR-08: Keycloak only knows the app's service account.
+    fake = FakeDirectory()
+    app.dependency_overrides[get_directory] = lambda: fake
+    headers = _admin(tokens)
+
+    invited = anonymous_client.post(
+        "/api/v1/users/invitations",
+        headers=headers,
+        json={"email": "new@example.com", "name": "New User", "role": "checker"},
+    )
+    assert invited.status_code == 201, invited.text
+    user = f"/api/v1/users/{MEMBER_ID}"
+    anonymous_client.patch(f"{user}/role", headers=headers, json={"role": "reviewer"})
+    anonymous_client.patch(f"{user}/status", headers=headers, json={"enabled": False})
+    anonymous_client.delete(user, headers=headers)
+
+    events = db.scalars(
+        select(SecurityEvent).where(
+            SecurityEvent.organization_id == ORG, SecurityEvent.source == "app"
+        )
+    ).all()
+    written = {(e.event_type, e.details["summary"]) for e in events}
+    assert {
+        ("USER_CREATED", "User new@example.com invited as checker"),
+        (
+            "ROLE_ASSIGNED",
+            "Role of member@example.com changed from checker to reviewer",
+        ),
+        ("USER_UPDATED", "Account of member@example.com deactivated"),
+        ("USER_DELETED", "User member@example.com removed from the organisation"),
+    } <= written
+    assert {e.actor_id for e in events} == {ADMIN_ID}

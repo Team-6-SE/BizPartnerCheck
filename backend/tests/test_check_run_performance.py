@@ -20,12 +20,18 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 
 import pytest
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, text
 
 from app.adapters.base import CheckStatus, CheckSubject, SourceAdapter, SourceResult
 from app.checks.executor import execute_run
 from app.checks.runs import COMPLETE, start_run
-from app.db.models import CheckResult, CheckRun, Organization, Partner
+from app.db.models import (
+    CheckResult,
+    CheckRun,
+    EvidenceRecord,
+    Organization,
+    Partner,
+)
 from app.db.session import SessionLocal
 
 slow = pytest.mark.skipif(
@@ -126,6 +132,9 @@ def test_95_percent_of_20_parallel_runs_finish_within_15_seconds() -> None:
     finally:
         with SessionLocal() as db:
             db.execute(delete(CheckResult).where(CheckResult.partner_id == partner_id))
+            # Every finished run has an evidence record, which the database protects.
+            db.execute(text("SET LOCAL bizpartnercheck.allow_evidence_delete = 'on'"))
+            db.execute(delete(EvidenceRecord).where(EvidenceRecord.run_id.in_(run_ids)))
             db.execute(delete(CheckRun).where(CheckRun.partner_id == partner_id))
             db.execute(delete(Partner).where(Partner.id == partner_id))
             db.execute(delete(Organization).where(Organization.id == organization_id))

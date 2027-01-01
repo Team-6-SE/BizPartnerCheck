@@ -143,6 +143,7 @@ export const partner: Messages<typeof en.partner> = {
 }
 
 export const partners: Messages<typeof en.partners> = {
+  readOnly: 'Ihre Rolle kann Partner und Ergebnisse ansehen, aber keine Partner hinzufügen, ändern oder prüfen.',
   title: 'Partner',
   description:
     'Fügen Sie einen Partner mit seiner UID-Nummer oder Firmenbuchnummer hinzu und prüfen Sie ihn in VIES, der BMF- und HFU-Liste, dem Firmenbuch und GISA.',

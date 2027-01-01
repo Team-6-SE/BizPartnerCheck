@@ -51,7 +51,7 @@ P = also on a phone. "Pass" means the expected result is shown exactly.
 | TC-04 | any | **Forgot Password?** | Reset e-mail arrives, new password works, old does not | DE |
 | TC-05 | any | Stay idle 30 minutes | Signed out automatically | EN |
 | TC-06 | Org admin | **Users**: invite a Checker, resend, change role, deactivate, remove | Each change works; the last active admin cannot be removed or downgraded | L |
-| TC-07 | Checker, Reviewer | Open `/users` and `/security-log` directly by URL | Not shown; the API answers 403 | EN |
+| TC-07 | Checker, Reviewer | Open `/settings/users` and `/settings/security-log` directly by URL | Not shown; the API answers 403 | EN |
 
 ### E2–E4 Partners and checks
 

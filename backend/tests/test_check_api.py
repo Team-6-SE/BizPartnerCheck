@@ -143,6 +143,28 @@ def test_numbers_that_contradict_the_stored_partner_are_refused(
     assert response.json()["detail"]["code"] == "partner_mismatch"
 
 
+@pytest.mark.parametrize(
+    ("stored", "missing"),
+    [
+        ({"vat_number": VAT}, "company_register_number"),
+        ({"company_register_number": "FN 123456a"}, "vat_number"),
+    ],
+)
+def test_number_the_stored_partner_lacks_is_refused(
+    client: TestClient, db: Session, stored: dict[str, str], missing: str
+) -> None:
+    # SCRUM-248: the number was ignored, its sources were left out and the result
+    # could still be green.
+    client.post("/api/v1/partners", json=stored)
+
+    response = check(client, vat_number=VAT, company_register_number="FN 123456a")
+
+    assert response.status_code == 409
+    assert response.json()["detail"]["code"] == "partner_mismatch"
+    assert response.json()["detail"]["field"] == missing
+    assert runs(db) == 0
+
+
 def test_archived_partner_is_409(client: TestClient) -> None:
     known = client.post("/api/v1/partners", json={"vat_number": VAT}).json()
     client.patch(f"/api/v1/partners/{known['id']}/archive")

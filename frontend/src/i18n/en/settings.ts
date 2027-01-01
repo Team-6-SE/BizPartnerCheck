@@ -10,7 +10,7 @@ export const settings = {
   name: 'Name',
   ownVat: 'Own VAT Number',
   ownVatHint:
-    'Sent to VIES with every VAT check, as the requester. VIES then returns a consultation number as proof of the check. Leave empty to check without one.',
+    'Sent to VIES with every VAT check, as the requester. VIES then returns a consultation number as proof of the check. Without it the HFU list cannot be asked, and checks of Austrian partners stay yellow.',
   licencePresets: 'Licence Presets',
   licencePresetsHint: 'Licences that are pre-selected when you start a new check (coming soon).',
   saved: 'Saved',

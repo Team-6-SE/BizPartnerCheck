@@ -9,6 +9,7 @@ import { CheckResultView } from '@/components/check-result'
 import { Disclaimer, OverallBanner } from '@/components/overall-result'
 import { PageHeader } from '@/components/page-header'
 import { Badge } from '@/components/ui/badge'
+import { canStartChecks, useRoles } from '@/auth/roles'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -22,6 +23,7 @@ import i18n from '@/i18n'
 export function PartnerDetailPage() {
   const navigate = useNavigate()
   const { t } = useTranslation()
+  const mayCheck = canStartChecks(useRoles())
   const format = useFormat()
   const { partnerId } = useParams<{ partnerId: string }>()
 
@@ -201,7 +203,7 @@ export function PartnerDetailPage() {
             <h2>{t('partner.latestResults')}</h2>
           </CardTitle>
           <CardDescription>{t('partner.latestResultsHint')}</CardDescription>
-          {!partner.is_archived && (
+          {!partner.is_archived && mayCheck && (
             <CardAction>
               <Button variant="outline" size="sm" disabled={checking} onClick={() => handleCheck(partner)}>
                 {checking ? <Spinner data-icon="inline-start" /> : <SearchCheckIcon data-icon="inline-start" />}
